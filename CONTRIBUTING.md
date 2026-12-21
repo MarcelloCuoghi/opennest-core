@@ -16,6 +16,7 @@ Problemi di sicurezza o che possono causare un mancato allarme: **non** in issue
 
 1. Per modifiche non banali apri (o cerca) una issue e attendi la label `status: accepted`.
 2. Clona il repo ed esegui una volta `sh tools/setup-dev.sh`: attiva gli hook che controllano messaggi di commit, commit diretti su `master` e file non ammessi.
+3. Il repository usa il formato di hash **SHA-256**: serve git 2.29 o successivo (meglio una versione recente). Alcuni strumenti basati su librerie git alternative (es. libgit2) potrebbero non leggerlo ancora; il client git ufficiale e Android Studio lo supportano.
 
 ## Flusso di lavoro (GitHub Flow)
 
