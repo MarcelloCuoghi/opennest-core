@@ -1,9 +1,10 @@
 name: labels
 
+# Sincronizza le label a ogni merge su master (operazione idempotente, pochi secondi).
+# Senza filtro sui percorsi: GitHub registra un workflow solo dopo il primo evento che lo avvia.
 on:
   push:
     branches: [master]
-    paths: [.github/labels.yml]
   workflow_dispatch:
 
 permissions:
