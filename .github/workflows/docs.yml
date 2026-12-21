@@ -1,6 +1,6 @@
 name: docs
 
-# Build del sito MkDocs su ogni PR (verifica) e pubblicazione su GitHub Pages
+# Build del sito Zensical su ogni PR (verifica) e pubblicazione su GitHub Pages
 # quando viene creata una release (chiamato da release-please.yml) o a mano (Run workflow).
 on:
   pull_request:
@@ -15,16 +15,18 @@ jobs:
     name: Build sito
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.x"
           cache: pip
           cache-dependency-path: requirements-docs.txt
       - run: pip install -r requirements-docs.txt
-      - run: mkdocs build --strict
+      - run: zensical build --strict --clean
       - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/configure-pages@v6
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
@@ -44,4 +46,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
