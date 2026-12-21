@@ -18,6 +18,6 @@ Area di lavoro per agenti AI e persone: piani, analisi, appunti di feature **pri
 
 - Nome: `AAAA-MM-GG-slug-breve` (es. `2026-12-21-simulator-adapter`).
 - Una feature contiene almeno `README.md`, creato da `_templates/feature.md`. File aggiuntivi a piacere: `plan.md`, `notes.md`, `decisions.md`, `open-questions.md`.
-- Collegare sempre RFC, requisiti (`SAF-*`, `OBS-*`, `ALM-*`, `AND-*`) e test (`CAP-*`, `OBS-T*`, `ALM-T*`, `VAL-*`) di riferimento.
+- Collegare sempre RFC, requisiti (`SAF-*`, `INV-*`, `DEV-*`, `OBS-*`, `ALM-*`, `ENG-*`, `AND-*`, `REG-*`), hazard (`H-*`) e test (`CAP-*`, `OBS-T*`, `ALM-T*`, `ENG-T*`, `AND-T*`, `VAL-*`) di riferimento.
 - A lavoro finito: decisioni durevoli → ADR o RFC in `opennest-specs`; documentazione → `docs/`; la cartella → `archive/`.
 - Mai dati personali, payload BLE grezzi o materiale proprietario fuori da `opennest-research`.

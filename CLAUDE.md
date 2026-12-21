@@ -11,7 +11,7 @@ Vale anche il `CLAUDE.md` del workspace (cartella superiore). Specifiche in `../
 
 - Kotlin/JVM, nessuna dipendenza Android nei moduli `core-*`, `adapters/*`, `test-fixtures`.
 - Reducer puri: `(stato, input, now, policy) -> (nuovo stato, effetti, audit)`. Effetti eseguiti fuori dal reducer.
-- Tempo solo monotono (`bootSessionId` + `elapsedRealtimeMs`) per timeout; wall-clock solo per visualizzazione.
+- Tempo solo monotono (`MonotonicInstant`: identità del boot + millisecondi trascorsi, RFC-003 §2) per timeout; wall-clock solo per visualizzazione.
 - Nomi dei test con l'ID di accettazione: es. `` `OBS-T09 duplicate event does not transition twice`() ``.
 - Le soglie temporali sono parametri di policy, mai costanti di sicurezza.
 

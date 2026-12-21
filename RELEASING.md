@@ -29,6 +29,6 @@ Release-As: 0.1.0
 - [ ] Il CHANGELOG descrive bene le modifiche (se serve correggi i titoli delle PR, non il file a mano).
 - [ ] CI verde su `master`.
 - [ ] Nessuna issue `type: safety` aperta che blocchi il rilascio.
-- [ ] Le note non contengono affermazioni vietate da RFC-006 §11 («omologata», «certificata», «garantita»).
+- [ ] Le note non contengono affermazioni vietate da RFC-006 §11 («omologata», «certificata», «sicura», «garantita», «funziona sempre in background»).
 
 > Un rilascio software **non** è un rilascio safety: i gate G0–G4 di RFC-006 restano separati e richiedono approvazione umana documentata.

@@ -1,3 +1,3 @@
 # test-fixtures
 
-Fixture condivise: `FakeClock`, `FakeScheduler`, builder di `AdapterEvent`, generatori per property-based testing.
+Fixture condivise: implementazioni finte delle porte di RFC-007 (`MonotonicClock`, `DeadlineScheduler`, `StateStore`, `AlertDelivery`), `GattLink` finto, builder di `AdapterEvent` e `PlatformEvent`, generatori per property-based testing.
