@@ -18,3 +18,10 @@ Vale anche il `CLAUDE.md` del workspace (cartella superiore). Specifiche in `../
 ## Comandi
 
 _Da definire quando esiste il build Gradle_ (es. `./gradlew check`).
+
+## Git
+
+- Mai commit su `master`: crea un branch `<tipo>/<n-issue>-<slug>` (vedi `CONTRIBUTING.md`).
+- Messaggi in Conventional Commits; un commit = una modifica coerente.
+- Non fare push, merge su `master`, tag o release senza richiesta esplicita del curatore.
+- Non modificare `CHANGELOG.md` a mano: lo genera release-please.
