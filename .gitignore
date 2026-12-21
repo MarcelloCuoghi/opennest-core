@@ -1,0 +1,16 @@
+# Gradle / Kotlin
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+local.properties
+# IDE
+.idea/
+*.iml
+.vscode/
+out/
+# area effimera
+scaffolding/scratch/
+# OS
+.DS_Store
+Thumbs.db

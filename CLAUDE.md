@@ -1,0 +1,20 @@
+# Istruzioni per agenti AI: opennest-core
+
+Vale anche il `CLAUDE.md` del workspace (cartella superiore). Specifiche in `../opennest-specs/docs/rfcs/`.
+
+## Prima di scrivere codice
+
+- Leggi la RFC del modulo (vedi tabella nel README) e apri una cartella in `scaffolding/features/AAAA-MM-GG-slug/`.
+- Elenca gli ID dei test di accettazione che la feature copre.
+
+## Regole di codice
+
+- Kotlin/JVM, nessuna dipendenza Android nei moduli `core-*`, `adapters/*`, `test-fixtures`.
+- Reducer puri: `(stato, input, now, policy) -> (nuovo stato, effetti, audit)`. Effetti eseguiti fuori dal reducer.
+- Tempo solo monotono (`bootSessionId` + `elapsedRealtimeMs`) per timeout; wall-clock solo per visualizzazione.
+- Nomi dei test con l'ID di accettazione: es. `` `OBS-T09 duplicate event does not transition twice`() ``.
+- Le soglie temporali sono parametri di policy, mai costanti di sicurezza.
+
+## Comandi
+
+_Da definire quando esiste il build Gradle_ (es. `./gradlew check`).
