@@ -5,7 +5,7 @@ I rilasci sono **manuali**: li decide il curatore del repository. La parte mecca
 ## Come funziona
 
 1. Ogni merge su `master` fa partire il workflow `release-please`.
-2. Se dall'ultimo rilascio ci sono commit `feat`, `fix`, `perf` o breaking change, release-please apre (o aggiorna) una PR chiamata **`chore: release X.Y.Z`** che contiene la nuova versione e le voci del `CHANGELOG.md`.
+2. Se dall'ultimo rilascio ci sono commit `feat`, `fix`, `perf` o breaking change, release-please apre (o aggiorna) una PR chiamata **`chore(master): release X.Y.Z`** che contiene la nuova versione e le voci del `CHANGELOG.md`.
 3. La PR resta aperta e si aggiorna a ogni merge. **Quando il curatore decide di rilasciare**, la rivede e la unisce.
 4. A quel punto vengono creati automaticamente:
    - il tag `vX.Y.Z`;
@@ -18,7 +18,7 @@ Le build binarie (es. APK) verranno aggiunte come allegati della release quando 
 
 [SemVer](https://semver.org/lang/it/). Finché siamo in `0.x`: `feat` → minor (`0.2.0`), `fix` → patch (`0.2.1`), breaking → minor. Il passaggio a `1.0.0` è una decisione esplicita.
 
-Per forzare una versione specifica, aggiungi a un commit su `master` il footer:
+La prima release è `0.0.1` (`initial-version` in `release-please-config.json`). Per forzare una versione specifica, aggiungi a un commit su `master` il footer:
 
 ```text
 Release-As: 0.1.0
