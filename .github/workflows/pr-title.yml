@@ -1,7 +1,9 @@
 name: pr-title
 
+# Evento pull_request (sola lettura): GitHub blocca pull_request_target sui repo pubblici
+# e per leggere il titolo della PR non servono permessi di scrittura.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions:
