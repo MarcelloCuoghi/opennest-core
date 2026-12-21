@@ -14,3 +14,7 @@ scaffolding/scratch/
 # OS
 .DS_Store
 Thumbs.db
+# documentazione / tool
+/site/
+.venv/
+lychee/

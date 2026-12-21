@@ -1,0 +1,35 @@
+site_name: opennest-core
+site_url: https://__GITHUB_OWNER__.github.io/opennest-core/
+repo_url: https://github.com/__GITHUB_OWNER__/opennest-core
+edit_uri: edit/master/docs/
+docs_dir: docs
+
+theme:
+  name: material
+  language: it
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - search.suggest
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Tema scuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Tema chiaro
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
