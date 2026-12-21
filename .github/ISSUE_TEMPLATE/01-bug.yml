@@ -1,0 +1,53 @@
+name: Bug
+description: Qualcosa non funziona come previsto
+labels: ["type: bug", "status: triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Attenzione:** problemi che possono causare un **mancato allarme**, un falso stato "sicuro", una perdita silenziosa del monitoraggio o una vulnerabilità **non vanno qui**: usa la [segnalazione privata](https://github.com/__GITHUB_OWNER__/opennest-core/security/advisories/new) (vedi `SECURITY.md`).
+  - type: textarea
+    id: what
+    attributes:
+      label: Cosa succede
+      description: Descrizione chiara del problema.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passi per riprodurre
+      placeholder: |
+        1. ...
+        2. ...
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamento atteso
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versione o commit
+      placeholder: "v0.2.0 oppure abc1234"
+  - type: textarea
+    id: env
+    attributes:
+      label: Ambiente
+      description: Se pertinente, telefono, versione Android, dispositivo e firmware, sistema operativo.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: Solo log ripuliti da dati personali.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Verifiche
+      options:
+        - label: Ho cercato tra le issue esistenti e non è un duplicato
+          required: true
+        - label: Il testo non contiene dati personali (nomi, posizione, numeri, MAC reali), segreti o materiale proprietario (APK, codice decompilato, catture grezze)
+          required: true

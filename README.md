@@ -27,3 +27,15 @@ Librerie Kotlin/JVM di OpenNest, **senza dipendenze Android**: contratti, valuta
 ## Build
 
 _Da creare:_ `settings.gradle.kts`, `gradle/libs.versions.toml`, convention plugin. `nido-android` consumerà questo repo come composite build (`includeBuild("../opennest-core")`).
+
+## Contribuire
+
+Segnalazioni, idee e contributi sono benvenuti: leggi [CONTRIBUTING.md](CONTRIBUTING.md) e il [Codice di condotta](CODE_OF_CONDUCT.md). Problemi di sicurezza o che possono causare un mancato allarme: **non** aprire una issue pubblica, segui [SECURITY.md](SECURITY.md).
+
+## Rilasci
+
+Versioni [SemVer](https://semver.org/lang/it/) `0.x`. Il [CHANGELOG](CHANGELOG.md) è generato automaticamente dai Conventional Commits; i rilasci li decide il curatore ([RELEASING.md](RELEASING.md)).
+
+## Licenza
+
+[Apache-2.0](LICENSE).

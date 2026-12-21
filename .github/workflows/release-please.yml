@@ -1,0 +1,38 @@
+name: release-please
+
+# A ogni push su master release-please aggiorna una "release PR" con versione e CHANGELOG
+# calcolati dai Conventional Commits. Il curatore la unisce quando decide di rilasciare:
+# a quel punto vengono creati tag e GitHub Release (con i sorgenti) e pubblicata la documentazione.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v4
+        with:
+          # Con un token personale (secret RELEASE_PLEASE_TOKEN) la release PR fa partire i controlli CI;
+          # senza, si usa il token standard (vedi GITHUB_SETUP.md nel workspace).
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  docs:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs.yml

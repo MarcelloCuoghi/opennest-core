@@ -1,0 +1,21 @@
+#!/bin/sh
+# Verifica che la prima riga del messaggio segua Conventional Commits.
+# Attivazione: sh tools/setup-dev.sh
+first=$(sed -n '1p' "$1")
+case "$first" in
+  "Merge "*|"Revert \""*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+if printf '%s\n' "$first" | grep -Eq "^($types)(\([a-z0-9._/-]+\))?!?: [^ ].*$" && [ ${#first} -le 100 ]; then
+  exit 0
+fi
+cat >&2 <<EOF
+x Messaggio di commit non conforme a Conventional Commits (max 100 caratteri):
+    $first
+
+  Formato:  <tipo>(<scope opzionale>)!: <descrizione>
+  Tipi:     feat fix docs style refactor perf test build ci chore revert
+  Esempio:  feat(core-safety): aggiungi policy di freschezza per segnale
+  Dettagli: CONTRIBUTING.md
+EOF
+exit 1

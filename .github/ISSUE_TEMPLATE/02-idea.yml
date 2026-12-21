@@ -1,0 +1,35 @@
+name: Idea o proposta
+description: Suggerisci una funzionalità, un miglioramento o un'idea da discutere
+labels: ["type: idea", "status: triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema o bisogno
+      description: Quale problema risolve? Per chi?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternative considerate
+  - type: input
+    id: refs
+    attributes:
+      label: RFC o requisiti collegati
+      placeholder: "RFC-003 §4, OBS-001"
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Verifiche
+      options:
+        - label: Ho cercato tra le issue esistenti e non è un duplicato
+          required: true
+        - label: Il testo non contiene dati personali (nomi, posizione, numeri, MAC reali), segreti o materiale proprietario (APK, codice decompilato, catture grezze)
+          required: true

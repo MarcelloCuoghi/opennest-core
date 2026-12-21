@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gradle:
+    name: Build e test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Finché il build Gradle non esiste il job passa senza fare nulla.
+      - id: detect
+        run: |
+          if [ -f gradlew ]; then echo "gradle=true" >> "$GITHUB_OUTPUT"
+          else echo "gradle=false" >> "$GITHUB_OUTPUT"; echo "::notice::gradlew assente: build saltata"; fi
+      - if: steps.detect.outputs.gradle == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - if: steps.detect.outputs.gradle == 'true'
+        uses: gradle/actions/setup-gradle@v4
+      - if: steps.detect.outputs.gradle == 'true'
+        run: ./gradlew check --stacktrace
+      - if: always() && steps.detect.outputs.gradle == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: "**/build/reports/"
+          if-no-files-found: ignore

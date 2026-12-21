@@ -1,0 +1,47 @@
+name: Dispositivo da studiare
+description: Segnala un dispositivo antiabbandono da censire, studiare o supportare
+labels: ["type: device", "status: triage"]
+body:
+  - type: input
+    id: maker
+    attributes:
+      label: Produttore
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Modello
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Tipologia
+      options:
+        - Cuscino / pad a pressione
+        - Clip / aggancio
+        - Sensore integrato nel seggiolino
+        - Sistema autonomo / veicolo
+        - Altro / non so
+    validations:
+      required: true
+  - type: dropdown
+    id: hardware
+    attributes:
+      label: Disponibilità per test
+      options:
+        - Ne possiedo uno e posso fare prove
+        - Non lo possiedo
+  - type: textarea
+    id: sources
+    attributes:
+      label: Fonti pubbliche
+      description: Pagina prodotto, manuale, dichiarazione di conformità.
+  - type: checkboxes
+    id: material
+    attributes:
+      label: Materiale
+      options:
+        - label: Non allego APK, firmware, codice decompilato o catture grezze
+          required: true

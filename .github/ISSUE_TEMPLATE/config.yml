@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Segnalazione privata (sicurezza o safety)
+    url: https://github.com/__GITHUB_OWNER__/opennest-core/security/advisories/new
+    about: Mancati allarmi, falsi stati "sicuro", vulnerabilità. Non aprire issue pubbliche per questi casi.

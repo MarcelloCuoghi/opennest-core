@@ -1,0 +1,21 @@
+name: Documentazione
+description: Errore, parte poco chiara o mancante nella documentazione
+labels: ["type: docs", "status: triage"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Pagina o file
+      placeholder: "docs/index.md, sezione ..."
+    validations:
+      required: true
+  - type: textarea
+    id: issue
+    attributes:
+      label: Cosa non va
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Proposta di correzione

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Impedisce commit diretti su master e blocca materiale non ammesso.
+branch=$(git symbolic-ref --short -q HEAD)
+if [ "$branch" = "master" ] || [ "$branch" = "main" ]; then
+  if [ "${ALLOW_MASTER_COMMIT:-0}" != "1" ]; then
+    echo "x Commit diretto su '$branch' non consentito: lavora su un branch." >&2
+    echo "    git switch -c feat/<n-issue>-<descrizione>" >&2
+    echo "  Eccezione consapevole: ALLOW_MASTER_COMMIT=1 git commit ..." >&2
+    exit 1
+  fi
+fi
+exec sh tools/repo-guard.sh --staged
