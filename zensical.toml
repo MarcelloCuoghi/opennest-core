@@ -1,0 +1,61 @@
+# Configurazione del sito di documentazione (Zensical: https://zensical.org/docs/).
+# Anteprima locale: pip install -r requirements-docs.txt && zensical serve
+
+[project]
+site_name = "opennest-core"
+site_description = "Librerie Kotlin di OpenNest: contratti, valutazione del rischio, allarmi"
+site_url = "https://__GITHUB_OWNER__.github.io/opennest-core/"
+repo_url = "https://github.com/__GITHUB_OWNER__/opennest-core"
+repo_name = "__GITHUB_OWNER__/opennest-core"
+edit_uri = "edit/master/docs/"
+copyright = "Codice rilasciato con licenza Apache-2.0"
+
+[project.theme]
+language = "it"
+features = [
+  "content.action.edit",
+  "content.action.view",
+  "content.code.copy",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Tema chiaro"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Tema scuro"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Tema di sistema"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.anchor_linenums = true
+pymdownx.inlinehilite = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tasklist.custom_checkbox = true
