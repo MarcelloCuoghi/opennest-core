@@ -1,0 +1,14 @@
+name: Domanda
+description: Chiedi un chiarimento sul progetto
+labels: ["type: question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Domanda
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Contesto

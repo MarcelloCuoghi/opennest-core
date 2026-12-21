@@ -1,0 +1,17 @@
+name: repo-guard
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: Nessun binario proprietario o file enorme
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tools/repo-guard.sh
