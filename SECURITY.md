@@ -10,7 +10,7 @@ Non aprire una issue pubblica per:
 
 ## Come segnalare
 
-Usa la segnalazione privata di GitHub: **Security → Report a vulnerability** ([link diretto](https://github.com/__GITHUB_OWNER__/opennest-core/security/advisories/new)).
+Usa la segnalazione privata di GitHub: **Security → Report a vulnerability** ([link diretto](https://github.com/MarcelloCuoghi/opennest-core/security/advisories/new)).
 
 Includi, se possibile: versione o commit, passi per riprodurre, dispositivo/firmware/telefono, impatto atteso. Non allegare dati personali.
 

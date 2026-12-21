@@ -4,9 +4,9 @@
 [project]
 site_name = "opennest-core"
 site_description = "Librerie Kotlin di OpenNest: contratti, valutazione del rischio, allarmi"
-site_url = "https://__GITHUB_OWNER__.github.io/opennest-core/"
-repo_url = "https://github.com/__GITHUB_OWNER__/opennest-core"
-repo_name = "__GITHUB_OWNER__/opennest-core"
+site_url = "https://MarcelloCuoghi.github.io/opennest-core/"
+repo_url = "https://github.com/MarcelloCuoghi/opennest-core"
+repo_name = "MarcelloCuoghi/opennest-core"
 edit_uri = "edit/master/docs/"
 copyright = "Codice rilasciato con licenza Apache-2.0"
 
