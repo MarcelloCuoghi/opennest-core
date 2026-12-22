@@ -1,6 +1,6 @@
 # Feature: configurazione Gradle e tipi di core-api
 
-- **Stato:** in corso
+- **Stato:** conclusa (primo passo)
 - **Data apertura:** 2026-12-22
 - **Repo / moduli coinvolti:** opennest-core (build, `core-api`); issue #7
 - **RFC e requisiti:** RFC-002 §3–§9, §13; DEV-001, DEV-004, DEV-006, DEV-008, DEV-012, DEV-013; INV-007; RFC-003 §2 (tempo)
@@ -29,8 +29,8 @@ Tipi condivisi di RFC-003 §8, RFC-004 §9, RFC-007 §3; altri moduli; wrapper G
 
 ## Questioni aperte
 
-- JDK e Gradle non sono installati sulla macchina: build e test non ancora eseguiti (nessun `gradlew` nel repo, quindi la CI salta il build).
+- Nessuna.
 
 ## Esito
 
-Scritti build (Gradle, catalogo, convention plugin) e tipi RFC-002 + tempo RFC-003 §2 con test CAP-07/10/13/19/22 e OBS-T11/T12. Da fare: generare il wrapper, eseguire `./gradlew check`, correggere gli errori di compilazione, versioni da verificare.
+Build Gradle (wrapper 8.14.3, catalogo, convention plugin) e tipi RFC-002 + tempo RFC-003 §2 con test CAP-07/10/13/19/22 e OBS-T11/T12 e casi negativi: `./gradlew check` verde (15 test). Da fare: tipi condivisi di RFC-003 §8, RFC-004 §9, RFC-007 §3; test di validazione e valori (§4.1, §5) quando esisterà `Configure`.
