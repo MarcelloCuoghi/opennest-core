@@ -351,6 +351,28 @@ class ReduceAlarmScenarioTest {
     }
 
     @Test
+    fun `a device removed and associated again never reuses an incident id or idempotency keys`() {
+        val r = Run()
+        r.started(0)
+        r.linkLost(1_000)
+        val firstKeys = r.allIntents.map { it.idempotencyKey }.toSet()
+        r.feed(2_000, AlarmInput.DeviceRemoved(dev))
+        r.started(10_000)
+        val red = r.linkLost(11_000)
+        val second = r.state.incidents.values.filter { it.family == RiskFamily.POSSIBLE_SEPARATION && it.lifecycle == IncidentLifecycle.ACTIVE }
+        assertEquals(1, second.size)
+        assertNotEquals(IncidentId("dev1:i1"), second.single().id)
+        assertTrue(red.intents.kinds(IntentKind.ALERT).any { it.channel == DeliveryChannel.LOCAL_AUDIO })
+        assertTrue(red.intents.none { it.idempotencyKey in firstKeys })
+    }
+
+    @Test
+    fun `incident ids sort numerically so i2 precedes i10`() {
+        val ids = listOf("dev1:i10", "dev1:i2", "dev1:i1", "phone:i3").map { IncidentId(it) }
+        assertEquals(listOf("dev1:i1", "dev1:i2", "dev1:i10", "phone:i3"), ids.sortedWith(INCIDENT_ORDER).map { it.value })
+    }
+
+    @Test
     fun `incident ids are deterministic per device`() {
         val r = Run()
         r.started(0)

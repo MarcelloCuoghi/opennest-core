@@ -30,7 +30,7 @@ internal fun applyRecovery(
     val audit = mutableListOf<AlarmAuditRecord>()
     val incidents = awaitingState.incidents.toMutableMap()
 
-    for (id in awaitingState.incidents.keys.sortedBy { it.value }) {
+    for (id in awaitingState.incidents.keys.sortedWith(INCIDENT_ORDER)) {
         val original = awaitingState.incidents.getValue(id)
         if (original.lifecycle == IncidentLifecycle.RESOLVED) continue
 
@@ -91,7 +91,7 @@ internal fun applyTimeTransitions(
     val audit = mutableListOf<AlarmAuditRecord>()
     val incidents = state.incidents.toMutableMap()
 
-    for (id in state.incidents.keys.sortedBy { it.value }) {
+    for (id in state.incidents.keys.sortedWith(INCIDENT_ORDER)) {
         var incident = state.incidents.getValue(id)
         if (incident.lifecycle == IncidentLifecycle.RESOLVED) continue
         val awaiting = state.isAwaitingNonTransient(incident)

@@ -27,7 +27,7 @@ Il lavoro è stato diviso in tre parti (incidenti; escalation; consegna) impleme
 | 2026-12-22 | Ripristino di un incidente `EMERGENCY`: `critical-0-audible` non emette perché `emergency-0` (MAX) vince su audio e vibrazione | ALM-021, ALM-T52; la lettura letterale di ALM-T41 potrebbe aspettarsi un'emissione in più |
 | 2026-12-22 | Una `SESSION_CONFIRMATION` ancora `QUEUED` non si elimina mai | Lettura prudente della retention |
 | 2026-12-22 | Istanti di un altro boot contano come scaduti | RFC-003 §2 |
-| 2026-12-22 | Ordine degli incidenti per `IncidentId.value` come stringa (`i10` prima di `i2`) | Deterministico; da rivedere se serve l'ordine numerico |
+| 2026-12-22 | Ordine degli incidenti numerico (`i2` prima di `i10`) con `INCIDENT_ORDER` | Corretto dopo la review (RFC-004 §13) |
 
 ## Questioni aperte
 
@@ -35,6 +35,21 @@ Il lavoro è stato diviso in tre parti (incidenti; escalation; consegna) impleme
 - ALM-T05/T06 (snooze), T08 (tabella §6 completa), T21–T24, T27, T31–T33, T36–T40, T46, T49, T53–T54, T59–T63 solo in parte verificati end-to-end.
 - Le soglie di `AlarmTestPolicy.kt` sono valori di simulazione, NON per l'uso reale.
 
+## Esito della review (/code-review high)
+
+Corretti (con test di regressione):
+
+- Dopo `DeviceRemoved` e una nuova associazione dello stesso `deviceId`, il nuovo incidente riusava `<deviceId>:i1` e le stesse chiavi di idempotenza: gli `ALERT` venivano scartati come duplicati (nessun suono). Ora l'id si sceglie saltando quelli già presenti (`IncidentWork.open`). Nella pratica il `DeviceId` non si riusa mai (RFC-003 §7.1), ma il modulo non deve dipendere da questa garanzia.
+- Ordinamento degli incidenti numerico (`INCIDENT_ORDER`).
+- Una ricevuta identica già registrata non ha effetto (consegna at-least-once).
+
+Aperti (non bloccanti):
+
+- Un `Ended` che arriva insieme a una valutazione transitoria non risolve gli incidenti della sessione (le valutazioni transitorie escono prima); il caso è praticamente irraggiungibile, perché i motivi transitori richiedono una sessione aperta.
+- `state.incidents` non elimina mai gli incidenti `RESOLVED` e le voci terminali di un incidente non risolto restano nell'outbox: serve una retention degli incidenti e un tetto alle riemissioni.
+- Lo stato di una voce dell'outbox si sovrascrive con l'ultima ricevuta: manca un ordine tra gli stati per evitare regressioni con ricevute fuori ordine.
+- Molti test unitari non portano l'ID `ALM-T` nel nome (CLAUDE.md).
+
 ## Esito
 
-Modulo `core-alarm` implementato: `./gradlew check` verde, 148 test.
+Modulo `core-alarm` implementato: `./gradlew check` verde, 150 test.

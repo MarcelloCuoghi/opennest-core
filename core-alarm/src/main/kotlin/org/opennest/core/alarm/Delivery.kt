@@ -47,7 +47,18 @@ internal fun emitIntents(
 
     // Ordinamento stabile: livello decrescente, poi IncidentId (le emissioni senza incidente in coda).
     val ordered = emissions.sortedWith(
-        compareByDescending<Emission> { levelOf(it) }.thenBy { it.incidentId?.value ?: "\uffff" },
+        Comparator { a, b ->
+            val byLevel = levelOf(b).compareTo(levelOf(a))
+            val ia = a.incidentId
+            val ib = b.incidentId
+            when {
+                byLevel != 0 -> byLevel
+                ia == null && ib == null -> 0
+                ia == null -> 1
+                ib == null -> -1
+                else -> INCIDENT_ORDER.compare(ia, ib)
+            }
+        },
     )
 
     var incidents = state.incidents
@@ -202,6 +213,11 @@ internal fun applyReceipt(
             policyVersion = policy.version,
         )
         return ReceiptStep(state, rejected = AlarmRejectReason.UNKNOWN_RECEIPT, audit = listOf(record))
+    }
+
+    // Consegna at-least-once: una ricevuta identica già registrata non ha alcun effetto.
+    if (entry.receipts.any { it.status == receipt.status && it.observedAt == receipt.observedAt && it.failureCode == receipt.failureCode }) {
+        return ReceiptStep(state)
     }
 
     val intent = entry.intent

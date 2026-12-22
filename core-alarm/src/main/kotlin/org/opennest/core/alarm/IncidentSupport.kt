@@ -65,7 +65,7 @@ internal class IncidentWork(
     )
 
     fun unresolvedOf(deviceId: DeviceId): List<AlarmIncident> =
-        incidents.values.filter { it.deviceId == deviceId && it.isUnresolved() }.sortedBy { it.id.value }
+        incidents.values.filter { it.deviceId == deviceId && it.isUnresolved() }.sortedWith(compareBy(INCIDENT_ORDER) { it.id })
 
     fun find(deviceId: DeviceId, family: RiskFamily, sessionId: SessionId?): AlarmIncident? =
         incidents.values.firstOrNull {
@@ -121,9 +121,13 @@ internal class IncidentWork(
         val id: IncidentId
         if (deviceId != null) {
             val ctx = devices.getValue(deviceId)
-            id = IncidentId("${deviceId.value}:i${ctx.nextIncidentNumber}")
-            devices[deviceId] = ctx.copy(nextIncidentNumber = ctx.nextIncidentNumber + 1)
+            // Mai riusare un id (e le sue chiavi di idempotenza), nemmeno dopo `DeviceRemoved` e una nuova associazione.
+            var number = ctx.nextIncidentNumber
+            while (incidents.containsKey(IncidentId("${deviceId.value}:i$number"))) number += 1
+            id = IncidentId("${deviceId.value}:i$number")
+            devices[deviceId] = ctx.copy(nextIncidentNumber = number + 1)
         } else {
+            while (incidents.containsKey(IncidentId("phone:i$nextPhoneNumber"))) nextPhoneNumber += 1
             id = IncidentId("phone:i$nextPhoneNumber")
             nextPhoneNumber += 1
         }

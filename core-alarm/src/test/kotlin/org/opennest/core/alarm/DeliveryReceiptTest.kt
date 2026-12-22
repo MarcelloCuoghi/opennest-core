@@ -58,7 +58,7 @@ class DeliveryReceiptTest {
         val (s, key) = audioScenario()
         val r = applyOn(applyOn(s, key, DeliveryStatus.ACCEPTED_BY_PLATFORM).state, key, DeliveryStatus.ACCEPTED_BY_PLATFORM)
         assertEquals(s.outbox.size, r.state.outbox.size)
-        assertEquals(2, r.state.outbox.getValue(key).receipts.size)
+        assertEquals(1, r.state.outbox.getValue(key).receipts.size)
     }
 
     @Test

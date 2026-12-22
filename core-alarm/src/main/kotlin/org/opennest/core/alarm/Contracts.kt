@@ -49,3 +49,20 @@ internal fun stopChannels(incident: AlarmIncident, scope: StopScope): Set<Delive
     StopScope.ALL -> incident.activeChannels.keys
     StopScope.AUDIO_AND_VIBRATION -> incident.activeChannels.keys.intersect(CONTINUOUS_CAPABLE)
 }
+
+/**
+ * Ordine canonico degli incidenti (RFC-004 §13): per prefisso (`<deviceId>` o `phone`) e poi per numero
+ * progressivo, quindi `i2` precede `i10`.
+ */
+internal val INCIDENT_ORDER: Comparator<IncidentId> = Comparator { a, b ->
+    val (pa, na) = splitIncidentId(a)
+    val (pb, nb) = splitIncidentId(b)
+    val byPrefix = pa.compareTo(pb)
+    if (byPrefix != 0) byPrefix else na.compareTo(nb)
+}
+
+private fun splitIncidentId(id: IncidentId): Pair<String, Long> {
+    val index = id.value.lastIndexOf(":i")
+    if (index < 0) return id.value to 0L
+    return id.value.substring(0, index) to (id.value.substring(index + 2).toLongOrNull() ?: 0L)
+}
