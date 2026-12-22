@@ -114,11 +114,12 @@ internal fun applyAssessment(
             criticals += w.rearm(existing, a.reasons, a.evidenceIds, a.revision)
         }
     }
-    val hardwareTrigger = a.localAlarm == LocalAlarmView.ACTIVE_CURRENT && !attested && !researchOnly
+    val hardwareTrigger = a.localAlarm == LocalAlarmView.ACTIVE_CURRENT && !attested
     if (hardwareTrigger) {
         val existing = w.find(dev, RiskFamily.HARDWARE_ALARM, null)
         if (existing == null) {
-            criticals += w.open(
+            // La classe limita solo l'apertura (§4): un incidente già aperto torna `ACTIVE` comunque (§6).
+            if (!researchOnly) criticals += w.open(
                 dev, openSession, RiskFamily.HARDWARE_ALARM, AlarmLevel.CRITICAL, a.reasons, a.evidenceIds,
                 a.revision, triggerRecordId = a.localAlarmRecordId,
             )
@@ -135,14 +136,17 @@ internal fun applyAssessment(
             }
         }
     }
-    val criticalActive = w.unresolvedOf(dev).any {
-        it.lifecycle == IncidentLifecycle.ACTIVE && it.level >= AlarmLevel.CRITICAL
+    fun openDegradedIfDue() {
+        val criticalActive = w.unresolvedOf(dev).any {
+            it.lifecycle == IncidentLifecycle.ACTIVE && it.level >= AlarmLevel.CRITICAL
+        }
+        if (sid != null && a.status == SafetyStatus.ATTENTION_REQUIRED && a.primaryReason in DEGRADING_REASONS &&
+            !criticalActive && w.find(dev, RiskFamily.MONITORING_DEGRADED, sid) == null
+        ) {
+            w.open(dev, sid, RiskFamily.MONITORING_DEGRADED, AlarmLevel.WARNING, a.reasons, a.evidenceIds, a.revision)
+        }
     }
-    if (sid != null && a.status == SafetyStatus.ATTENTION_REQUIRED && a.primaryReason in DEGRADING_REASONS &&
-        !criticalActive && w.find(dev, RiskFamily.MONITORING_DEGRADED, sid) == null
-    ) {
-        w.open(dev, sid, RiskFamily.MONITORING_DEGRADED, AlarmLevel.WARNING, a.reasons, a.evidenceIds, a.revision)
-    }
+    openDegradedIfDue()
     if (ReasonCode.BATTERY_LOW in a.reasons && !researchOnly &&
         w.find(dev, RiskFamily.DEVICE_BATTERY_LOW, null) == null
     ) {
@@ -173,6 +177,8 @@ internal fun applyAssessment(
             RiskFamily.ALERT_PATH_COMPROMISED -> Unit
         }
     }
+    // Il critico che nascondeva il degrado può aver appena lasciato `ACTIVE`: nessuna soppressione in sessione (§14).
+    openDegradedIfDue()
     w.reconcileAlertPath()
     return w.finish()
 }
