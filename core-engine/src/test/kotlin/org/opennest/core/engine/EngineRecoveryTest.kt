@@ -225,7 +225,15 @@ class EngineRecoveryTest {
         host.store.onLoad = { error("lettura fallita (iniettata)") }
         val p = host.started()
         assertTrue(p.diagnostics.any { it is EngineDiagnostic.LoadFailed })
-        host.assertPresumedSession(p)
+        assertTrue(p.snapshot.stateLost)
+        // I dati non letti potrebbero essere validi: nessun commit li sovrascrive, e lo snapshot lo dichiara.
+        p.at(0, Synthetic.configure(DEV))
+        assertTrue(p.snapshot.persistenceDegraded)
+        assertTrue(host.memory.commits.isEmpty())
+        assertEquals(SessionOrigin.STATE_LOSS, p.snapshot.sessions.getValue(DEV).origin)
+        assertTrue(ReasonCode.STATE_LOST in p.snapshot.assessments.getValue(DEV).reasons)
+        p.fireAt(10_000)
+        assertEquals(AlarmLevel.CRITICAL, p.snapshot.openIncidents.single { it.family == RiskFamily.POSSIBLE_SEPARATION }.level)
     }
 
     @Test
