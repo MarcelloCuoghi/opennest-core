@@ -1,6 +1,6 @@
 # Feature: core-engine, orchestrazione e porte (RFC-007)
 
-- **Stato:** in corso
+- **Stato:** concluso, da revisionare
 - **Data apertura:** 2026-12-22
 - **Repo / moduli coinvolti:** opennest-core (`core-engine`, `test-fixtures`, `integration-tests`); issue #16
 - **RFC e requisiti:** RFC-007 intera (ENG-001…015); RFC-003 §10.4; RFC-004 §10
@@ -55,3 +55,14 @@ Review e test di accettazione affidati a due agenti diversi da chi ha scritto l'
 - un engine terminato poteva risultare `RUNNING`, e con `supervisorScope` l'errore non era visibile;
 - `updates` non si riprendeva dopo un errore, e un suo esito `QUEUED` rieseguiva la voce senza fine;
 - `close()` annullata lasciava l'engine attivo ma sordo.
+
+## Test model-based
+
+`integration-tests` pilota l'engine con sequenze casuali a seed e confronta l'esito con un modello scritto dalle RFC. Ha trovato due difetti di `core-alarm`, corretti qui:
+
+- la fine di un allarme hardware nascondeva un monitoraggio degradato fino alla valutazione successiva. **Per la RFC-004 §13:** l'apertura di `MONITORING_DEGRADED` va valutata anche dopo le transizioni;
+- un allarme hardware in `RESOLUTION_PENDING` non tornava `ACTIVE` se la classe era diventata `RESEARCH_ONLY`. **Per la RFC-004 §6:** scrivere che la classe limita solo l'apertura.
+
+## Esito
+
+`./gradlew check` verde; campagna ampia di 35.000 sequenze (seed da 5000000) senza violazioni.

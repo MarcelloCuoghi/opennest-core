@@ -163,13 +163,9 @@ internal class Oracles(private val model: ReferenceModel, private val observed: 
         for ((key, incident) in actual) {
             val i = expected.getValue(key)
             // §6 riporta ad ACTIVE un allarme hardware di nuovo attivo senza condizioni sulla classe.
-            val research = key.family == RiskFamily.HARDWARE_ALARM && model.world.devices.getValue(key.device).research &&
-                i.lifecycle == IncidentLifecycle.ACTIVE
-            val oracle = if (research) KnownViolation.SILENT_HARDWARE_RETURN else "CICLO_DI_VITA"
-            require(incident.lifecycle == i.lifecycle, oracle, step) { "$key: ${incident.lifecycle}, atteso $i" }
+            require(incident.lifecycle == i.lifecycle, "CICLO_DI_VITA", step) { "$key: ${incident.lifecycle}, atteso $i" }
             val level = if (i.emergency) AlarmLevel.EMERGENCY else AlarmLevel.CRITICAL
-            val stuck = model.world.devices.getValue(key.device).unchangedByRecovery != null
-            require(incident.level == level, if (stuck) KnownViolation.STUCK_AFTER_RECOVERY else "LIVELLO", step) {
+            require(incident.level == level, "LIVELLO", step) {
                 "$key: ${incident.level}, atteso $level a ${observed.now}; $i; ${model.world.devices[key.device]}"
             }
         }
@@ -228,8 +224,7 @@ internal class Oracles(private val model: ReferenceModel, private val observed: 
                             AlertIntensity.HIGH
                         else -> AlertIntensity.NORMAL
                     }
-                    val oracle = if (d.unchangedByRecovery != null) KnownViolation.STUCK_AFTER_RECOVERY else "INTENSITA"
-                    require(playing!!.intensity >= minimum, oracle, step) { "$lane: $playing, attesa $minimum" }
+                    require(playing!!.intensity >= minimum, "INTENSITA", step) { "$lane: $playing, attesa $minimum" }
                 }
             }
         }
@@ -251,9 +246,7 @@ internal class Oracles(private val model: ReferenceModel, private val observed: 
             val reason = model.verdict(d, observed.now).reason
             if (d.session != null && reason in DEGRADED && reason != d.attestedReason) {
                 // SAF-007: durante una sessione il monitoraggio compromesso è sempre dichiarato.
-                val afterHardware = d.incidents.any { it.lifecycle == IncidentLifecycle.RESOLUTION_PENDING }
-                val oracle = if (afterHardware) KnownViolation.DEGRADED_AFTER_HARDWARE else "DEGRADO_NON_DICHIARATO"
-                require(degraded.isNotEmpty() || activeCritical, oracle, step) { "${d.id}: $reason, $mine" }
+                require(degraded.isNotEmpty() || activeCritical, "DEGRADO_NON_DICHIARATO", step) { "${d.id}: $reason, $mine" }
             }
             require(degraded.isEmpty() || (d.session != null && !activeCritical), "DEGRADO_INATTESO", step) { "${d.id}: $mine" }
             require(mine.any { it.family == RiskFamily.DEVICE_BATTERY_LOW } == d.batteryIncident, "BATTERIA", step) {

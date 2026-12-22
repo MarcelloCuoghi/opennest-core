@@ -11,7 +11,7 @@ Test end-to-end della pipeline tramite `OpenNestEngine` (RFC-007) e model-based 
 | `ReferenceModel.kt` | Esito atteso, scritto dal testo di RFC-003 e RFC-004. Non chiama i reducer: usa solo i tipi degli input |
 | `Oracles.kt` | Verifiche dopo ogni passo su snapshot, commit e intenti eseguiti |
 | `Campaign.kt` | Riduzione automatica della sequenza che fallisce |
-| `KnownViolation.kt`, `EngineRegressionTest.kt` | Difetti accertati e non ancora corretti, con la sequenza minima |
+| `EngineRegressionTest.kt` | Sequenze minime dei difetti trovati dalla campagna e corretti |
 
 Le soglie sono quelle di laboratorio delle RFC: servono **solo** al test, non all'uso reale.
 
@@ -24,10 +24,6 @@ Le soglie sono quelle di laboratorio delle RFC: servono **solo** al test, non al
 ```
 
 In caso di fallimento il messaggio riporta oracolo, seed, sequenza minima e sequenza originale. I passi della sequenza minima si copiano in un test di `EngineRegressionTest`.
-
-## Violazioni note
-
-Un test rosso in `EngineRegressionTest` è un difetto accertato. La campagna conta le sequenze che lo incontrano e prosegue, così un difetto noto non ne nasconde altri. Quando il test diventa verde si toglie la voce da `KnownViolation`.
 
 ## Limiti
 

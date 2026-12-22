@@ -97,9 +97,6 @@ internal data class Dev(
     val attestedReason: ReasonCode? = null,
     /** Esito dell'ultima valutazione. */
     val lastVerdict: Verdict? = null,
-
-    /** Esito non transitorio che un ripristino ha lasciato invariato: serve solo a riconoscere un difetto noto. */
-    val unchangedByRecovery: Verdict? = null,
 ) {
     val connected: Boolean get() = link == LinkState.CONNECTED
     val research: Boolean get() = !firmware
@@ -200,12 +197,6 @@ internal class ReferenceModel {
             },
         )
         settle(t)
-        world = world.copy(
-            devices = world.devices.mapValues { (id, d) ->
-                val before = saved.devices.getValue(id).lastVerdict
-                d.copy(unchangedByRecovery = d.lastVerdict.takeIf { it == before && !d.awaiting })
-            },
-        )
     }
 
     private fun recoverIncident(i: Inc, t: Long, sameBoot: Boolean): Inc {
@@ -697,8 +688,6 @@ internal class ReferenceModel {
         }
 
         if (d.attestedReason != null && d.attestedReason != reason) d = d.copy(attestedReason = null)
-        // Il difetto noto finisce solo con un esito nuovo e non transitorio.
-        if (!transient && d.unchangedByRecovery != verdict(d, t)) d = d.copy(unchangedByRecovery = null)
 
         // Tempo: presa visione scaduta, poi passaggio a EMERGENCY.
         change({ it.lifecycle == IncidentLifecycle.ACTIVE && it.ackAt != null && !it.ackValid(t) }) {

@@ -14,16 +14,14 @@ class EngineModelBasedTest {
         Devices.checkLimits()
         val total = sortedMapOf<String, Int>()
         val failures = mutableListOf<SequenceFailure>()
-        val known = sortedMapOf<String, Int>()
         for (seed in firstSeed until firstSeed + sequences) {
             try {
                 Campaign.runSeed(seed).coverage.forEach { (k, v) -> total.merge(k, v, Int::plus) }
             } catch (e: SequenceFailure) {
-                if (e.oracle in KnownViolation.all) known.merge(e.oracle, 1, Int::plus) else failures += e
+                failures += e
             }
         }
         println("Copertura su $sequences sequenze dal seed $firstSeed: $total")
-        println("Sequenze interrotte da violazioni note: $known")
         if (failures.isNotEmpty()) {
             // Per ogni oracolo violato, la sequenza minima più corta tra quelle trovate.
             val byOracle = failures.groupBy { it.oracle }
