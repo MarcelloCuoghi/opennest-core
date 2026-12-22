@@ -17,7 +17,7 @@ Vale anche il `CLAUDE.md` del workspace (cartella superiore). Specifiche in `../
 
 ## Comandi
 
-_Da definire quando esiste il build Gradle_ (es. `./gradlew check`).
+`./gradlew check` compila e testa tutti i moduli (serve un JDK 21); `./gradlew :core-api:test` solo `core-api`.
 
 ## Git
 
