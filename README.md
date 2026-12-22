@@ -1,6 +1,6 @@
 # opennest-core
 
-Librerie Kotlin/JVM di OpenNest, **senza dipendenze Android**: contratti, valutazione della sicurezza, policy di allarme, adattatori e simulator.
+Librerie Kotlin/JVM di OpenNest, **senza dipendenze Android**: contratti, valutazione della sicurezza, policy di allarme, engine con le sue porte, adattatori e simulatore.
 
 > Prototipo sperimentale. Nessun adattatore è validato per l'uso reale (livelli in `opennest-specs/docs/devices`).
 
@@ -8,20 +8,21 @@ Librerie Kotlin/JVM di OpenNest, **senza dipendenze Android**: contratti, valuta
 
 | Modulo | Ruolo | RFC |
 |---|---|---|
-| `core-api/` | Tipi e contratti: capability, observation, adapter, eventi | RFC-002 |
-| `core-safety/` | Ingress, journal, observation store, evidence, `SafetyAssessment` (reducer puro) | RFC-001, RFC-003 |
-| `core-alarm/` | `AlarmPolicyEngine`, incidenti, escalation, outbox, idempotenza | RFC-004 |
-| `adapters/simulator/` | Pad e clip simulati, fake transport, P0 | RFC-002 §15 |
+| `core-api/` | Tipi e contratti: profili, capacità, osservazioni, eventi, `DeviceAdapter`, `GattLink`; tipi condivisi di RFC-003 e RFC-004 | RFC-002 |
+| `core-safety/` | Validità, sessione di monitoraggio, evidenze, procedura di decisione R0–R14, `SafetyAssessment` (reducer puro `reduceSafety`) | RFC-001, RFC-003 |
+| `core-alarm/` | Incidenti per famiglia di rischio, ciclo di vita, presa visione e attestazione, escalation, outbox (reducer puro `reduceAlarm`) | RFC-004 |
+| `core-engine/` | Coda serializzata, porte (clock, scadenze, `StateStore`, consegna), commit atomico prima degli effetti, ripristino | RFC-007 |
+| `adapters/simulator/` | Profili `SIMULATED` di cuscino e clip, `GattLink` finto | RFC-002 §7, §13 |
 | `adapters/chicco-bebecare/` | Adattatore di ricerca (L0), **non compatibile** | — |
 | `adapters/qshino/` | Adattatore di ricerca (L0), **non compatibile** | — |
-| `test-fixtures/` | Clock e scheduler virtuali, builder di eventi, generatori property-based | RFC-003 §11 |
-| `integration-tests/` | Test end-to-end della pipeline adapter → safety → alarm, model-based | RFC-003 §14, RFC-004 §16 |
-| `scenarios/` | Scenari dichiarativi (YAML) riusati dai test, indicizzati per ID (`CAP-*`, `OBS-T*`, `ALM-T*`) | — |
+| `test-fixtures/` | Clock e scheduler virtuali, `GattLink` e porte finte, builder di eventi, generatori property-based | RFC-007 §3 |
+| `integration-tests/` | Test end-to-end della pipeline adattatore → engine → sicurezza → allarme, model-based | RFC-003 §14, RFC-004 §16, RFC-007 §8 |
+| `scenarios/` | Scenari dichiarativi (YAML) riusati dai test, indicizzati per ID (`CAP-*`, `OBS-T*`, `ALM-T*`, `ENG-T*`) | — |
 
 ## Test
 
 - **Unit** in `<modulo>/src/test/kotlin` (JUnit 5 / Kotest).
-- **Property-based** per gli invarianti INV-001…008 in `core-safety` e `core-alarm`.
+- **Property-based** per gli invarianti INV-001…012 (RFC-001 §7) in `core-safety`, `core-alarm` e `core-engine`.
 - **Integrazione / model-based** in `integration-tests/`, con fixture da `test-fixtures/` e dati da `scenarios/`.
 
 ## Build

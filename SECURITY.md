@@ -20,4 +20,6 @@ Il progetto è mantenuto da volontari: non ci sono tempi di risposta garantiti, 
 
 ## Versioni supportate
 
-Solo l'ultima versione `0.x`. Il progetto è sperimentale e **non deve essere usato come unica protezione antiabbandono**.
+Solo l'ultima versione `0.x`.
+
+**Progetto sperimentale: non usarlo come protezione antiabbandono, né da solo né in aggiunta al dispositivo del produttore, e mai con un bambino a bordo** ([RFC-006 §6](https://github.com/MarcelloCuoghi/opennest-specs/blob/master/docs/rfcs/RFC-006-validation-compliance.md)). Le prove si fanno solo con carichi rappresentativi e mai su un dispositivo usato come protezione reale: con Nido connessa, il sistema del produttore può non dare l'allarme (H-13).

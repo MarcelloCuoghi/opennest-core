@@ -55,8 +55,8 @@ Messaggi di commit e titoli delle PR seguono [Conventional Commits](https://www.
 | `refactor`, `test`, `build`, `ci`, `chore`, `style` | il resto | nessuno, non compare nel changelog |
 | `!` o footer `BREAKING CHANGE:` | modifica incompatibile | minor finché siamo in `0.x`, poi major |
 
-Scope suggeriti: core-api, core-safety, core-alarm, simulator, adapters, fixtures, scenarios, build, ci, deps.
-Descrizione all'imperativo, minuscola, senza punto finale. Es. `fix(core-safety): non ripristinare SAFE dopo reboot`.
+Scope suggeriti: core-api, core-safety, core-alarm, core-engine, simulator, adapters, fixtures, scenarios, build, ci, deps.
+Descrizione all'imperativo, minuscola, senza punto finale. Es. `fix(core-safety): non ripristinare EMPTY_OBSERVED dopo il riavvio`.
 
 ## Rilasci
 
@@ -65,7 +65,7 @@ Il CHANGELOG è generato automaticamente; i rilasci li decide il curatore. Vedi 
 ## Regole specifiche di questo repo
 
 - Ogni modifica di comportamento cita la RFC e gli ID di requisito/test interessati.
-- Il codice di `core-*` è puro: nessun accesso a Bluetooth, ora civile, rete, filesystem o UI. Il tempo arriva da un `Clock` iniettato.
+- Il codice di `core-*` è puro: nessun accesso a Bluetooth, ora civile, rete, filesystem o UI. Il tempo arriva da un `MonotonicClock` iniettato (RFC-007 §3); l'engine accede a persistenza e piattaforma solo tramite porte.
 - Nessuna logica specifica di produttore fuori da `adapters/<nome>`.
 - Un nuovo comportamento di sicurezza richiede test negativi (cosa **non** deve succedere) oltre a quelli positivi.
 - Niente payload BLE reali o identificativi reali nelle fixture: usare dati sintetici.
