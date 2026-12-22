@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.2](https://github.com/MarcelloCuoghi/opennest-core/compare/v0.0.1...v0.0.2) (2026-12-22)
+
+
+### Documentazione
+
+* allinea moduli e architettura alle RFC 0.2 ([#5](https://github.com/MarcelloCuoghi/opennest-core/issues/5)) ([e84f345](https://github.com/MarcelloCuoghi/opennest-core/commit/e84f3457359656895c14be460628666371b4fd16baef4f02a8626f884b75f4e1))
+
 ## 0.0.1 (2026-12-21)
 
 
