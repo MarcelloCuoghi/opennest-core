@@ -27,15 +27,16 @@ Il lavoro è stato diviso in tre parti indipendenti (ingresso; sessione e decisi
 | 2026-12-22 | `SESSION_STARTED` è secondario solo nella valutazione che avvia la sessione; il primo input successivo incrementa la revisione | RFC-003 §8.3 |
 | 2026-12-22 | Temperatura senza `temperatureRangeCelsius` → `OUT_OF_RANGE` | Esito prudente |
 | 2026-12-22 | `Fault`/`UNAVAILABLE` sostituisce `DEGRADED`; `DEGRADED` non declassa un fault | `SignalFault` ha un solo slot per segnale |
+| 2026-12-22 | R2 (`SEPARATION_CONFIRMED`) iniettabile solo da un punto `internal` del modulo | Nessun input della 0.x può produrla (RFC-003 §6); OBS-T16 resta testabile |
 | 2026-12-22 | `auditProcessRecovered` non registra `RecoveryGap.detail` | Testo libero, potrebbe contenere dati personali |
 
 ## Questioni aperte
 
-- **R2 / OBS-T16 (`SEPARATION_CONFIRMED`)**: lo stato non ha un campo per iniettarla, quindi `hasSeparationConfirmed()` vale sempre `false`. Serve decidere come modellarla (campo nello stato o parametro di test) senza che un input della 0.x possa produrla.
+- ~~R2 / OBS-T16~~ risolta (scelta fatta in sessione su delega del curatore, da confermare): `SEPARATION_CONFIRMED` si inietta solo da `reduceSafetyWith` (`internal`, usato dai test); `reduceSafety` pubblico non ha parametri per produrla.
 - `blindSinceRecovery`: l'RFC non dice chi lo azzera; lo fa la manutenzione dell'ingresso quando il primario è utilizzabile.
 - `stateLost` su un dispositivo già configurato è ignorato (§10.4 parla del primo `Configure`).
 - Manca la verifica indipendente delle scelte prudenti prese dagli agenti sulle ambiguità della RFC (vedi i commenti nel codice).
 
 ## Esito
 
-Modulo `core-safety` completo nelle sue parti: `./gradlew check` verde, 253 test. Restano: R2/OBS-T16, i test property-based sugli invarianti INV-001…012 e quelli model-based su sequenze casuali (RFC-003 §14, ultima riga), gli esempi §15 come scenari.
+Modulo `core-safety` completo nelle sue parti: `./gradlew check` verde, 253 test. Restano: i test property-based sugli invarianti INV-001…012 e quelli model-based su sequenze casuali (RFC-003 §14, ultima riga), gli esempi §15 come scenari.

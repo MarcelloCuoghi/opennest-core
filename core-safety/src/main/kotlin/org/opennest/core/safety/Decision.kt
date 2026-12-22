@@ -125,4 +125,5 @@ internal fun evaluateDevice(
     now: MonotonicInstant,
     policy: SafetyPolicy,
     transition: SessionTransition,
-): SafetyAssessment = decideDevice(state, device, now, policy, transition).assessment
+    separationConfirmed: Boolean = false,
+): SafetyAssessment = decideDevice(state, device, now, policy, transition, separationConfirmed).assessment

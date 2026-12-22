@@ -88,7 +88,6 @@ class DecisionEvaluateTest {
         val d = decisionOf(lostSession(), 20_000)
         assertTrue(d.rule != DecisionRule.R2)
         assertFalse(ReasonCode.SEPARATION_CONFIRMED in d.assessment.reasons)
-        assertFalse(hasSeparationConfirmed(lostSession()))
     }
 
     // ---- R3 ----

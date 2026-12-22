@@ -18,6 +18,19 @@ fun reduceSafety(
     now: MonotonicInstant,
     wallClockMs: Long,
     policy: SafetyPolicy,
+): SafetyReduction = reduceSafetyWith(state, input, now, wallClockMs, policy, separationConfirmed = emptySet())
+
+/**
+ * Come [reduceSafety], con l'evidenza riservata `SEPARATION_CONFIRMED` iniettata per i dispositivi indicati.
+ * Solo `internal`: serve a OBS-T16 (RFC-003 §14); nessun input della serie 0.x può produrla.
+ */
+internal fun reduceSafetyWith(
+    state: SafetyState,
+    input: SafetyInput,
+    now: MonotonicInstant,
+    wallClockMs: Long,
+    policy: SafetyPolicy,
+    separationConfirmed: Set<DeviceId>,
 ): SafetyReduction {
     // CLOCK_VIOLATION: unico punto di controllo (RFC-003 §2). Lo stato resta invariato, `lastInputAt` compreso.
     if (violatesClock(state, input, now)) {
@@ -52,7 +65,7 @@ fun reduceSafety(
     val session = applySessionRules(afterIngress.state, now, policy)
     val sessionEvents = afterIngress.sessionEvents + session.events
 
-    val (evaluated, changed) = evaluateAll(session.state, sessionEvents, now, policy, kind, wallClockMs, audit)
+    val (evaluated, changed) = evaluateAll(session.state, sessionEvents, now, policy, kind, wallClockMs, audit, separationConfirmed)
 
     sessionEvents.forEach { event ->
         audit += auditSessionEvent(now, wallClockMs, kind, event, evaluated.devices[event.deviceId], policy)
@@ -87,13 +100,14 @@ private fun evaluateAll(
     inputKind: String,
     wallClockMs: Long,
     audit: MutableList<SafetyAuditRecord>,
+    separationConfirmed: Set<DeviceId>,
 ): Pair<SafetyState, List<SafetyAssessment>> {
     val changed = mutableListOf<SafetyAssessment>()
     val devices = LinkedHashMap<DeviceId, DeviceSafetyMemory>()
     for (id in state.devices.keys.sortedBy { it.value }) {
         val device = state.devices.getValue(id)
         val transition = transitionOf(id, sessionEvents)
-        val draft = evaluateDevice(state, device, now, policy, transition)
+        val draft = evaluateDevice(state, device, now, policy, transition, id in separationConfirmed)
         val previous = device.assessment
         val assessment = if (previous != null && sameContent(previous, draft)) {
             previous

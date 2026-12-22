@@ -1,5 +1,6 @@
 package org.opennest.core.safety
 
+import org.opennest.core.api.EvidenceId
 import org.opennest.core.api.LinkState
 import org.opennest.core.api.LoadState
 import org.opennest.core.api.LocalAlarmView
@@ -80,12 +81,19 @@ private fun reasonOf(condition: PlatformCondition): ReasonCode =
     if (condition == PlatformCondition.TRANSPORT_PERMISSION_MISSING) ReasonCode.PERMISSION_MISSING else ReasonCode.RADIO_OFF
 
 /**
- * Evidenza `SEPARATION_CONFIRMED` corrente (R2). Nella serie 0.x nessuna fonte validata la produce
- * (RFC-003 §6, OBS-T16): lo stato non la contiene, quindi non è mai presente. Una disconnessione BLE
- * non la produce mai.
+ * Evidenza `SEPARATION_CONFIRMED` (R2), riservata (RFC-003 §6, OBS-T16): nella serie 0.x nessuna fonte
+ * validata la produce e una disconnessione BLE non la produce mai. Lo stato non la contiene: la inietta
+ * solo il punto `internal` [reduceSafetyWith], usato dai test; `reduceSafety` pubblico non ha alcun parametro
+ * per produrla.
  */
-@Suppress("UnusedParameter")
-internal fun hasSeparationConfirmed(device: DeviceSafetyMemory): Boolean = false
+internal fun separationConfirmedEvidence(device: DeviceSafetyMemory): Evidence = Evidence(
+    id = EvidenceId("SEPARATION_CONFIRMED:${device.deviceId.value}"),
+    deviceId = device.deviceId,
+    kind = EvidenceKind.SEPARATION_CONFIRMED,
+    validity = EvidenceValidity.CURRENT,
+    canReduceRisk = false,
+    sourceRecordIds = emptySet(),
+)
 
 private data class AlarmView(val view: LocalAlarmView, val recordId: RecordId?)
 
@@ -118,6 +126,7 @@ internal fun decideDevice(
     now: MonotonicInstant,
     policy: SafetyPolicy,
     transition: SessionTransition,
+    separationConfirmed: Boolean = false,
 ): DeviceDecision {
     val config = device.config
     val profilePolicy = policy.byProfile[config.profile.profileId]
@@ -148,8 +157,11 @@ internal fun decideDevice(
             return@run out(DecisionRule.R1, SafetyStatus.NOT_MONITORING, ReasonCode.PROFILE_RESEARCH_ONLY)
         }
         // R2: sessione e separazione confermata (mai prodotta dalla serie 0.x).
-        if (session != null && hasSeparationConfirmed(device)) {
-            return@run out(DecisionRule.R2, SafetyStatus.DANGER, ReasonCode.SEPARATION_CONFIRMED)
+        if (session != null && separationConfirmed) {
+            return@run out(
+                DecisionRule.R2, SafetyStatus.DANGER, ReasonCode.SEPARATION_CONFIRMED,
+                separationConfirmedEvidence(device),
+            )
         }
         // R3
         if (alarm.view == LocalAlarmView.ACTIVE_CURRENT) {

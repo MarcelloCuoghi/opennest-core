@@ -366,3 +366,61 @@ class ReducerScenarioTest {
         assertTrue(r.changedAssessments.isEmpty())
     }
 }
+
+class SeparationConfirmedTest {
+    private val policy = ingressPolicy()
+
+    private fun seatedState(): SafetyState {
+        var state = SafetyState.EMPTY
+        fun go(ms: Long, input: SafetyInput) {
+            state = reduceSafety(state, input, ingressAt(ms), 0, policy).state
+        }
+        go(0, SafetyInput.Configure(ingressDevice, ingressProfile(), true, true, false, false, ingressAt(0)))
+        go(100, SafetyInput.Platform(PlatformEvent.LinkChanged(ingressDevice, LinkState.CONNECTING, null, 1), ingressAt(100)))
+        go(100, SafetyInput.Platform(PlatformEvent.LinkChanged(ingressDevice, LinkState.CONNECTED, null, 1), ingressAt(100)))
+        val obs = DeviceObservation(
+            ingressDevice, SignalValue.SeatLoad(LoadState.LOAD_DETECTED), ObservationQuality.DIRECT, 1, "e1", "k1", null,
+        )
+        go(200, SafetyInput.Adapter(AdapterEvent.Observation(obs), ingressAt(200)))
+        return state
+    }
+
+    @Test
+    fun `OBS-T16 injected SEPARATION_CONFIRMED with a session is DANGER immediately`() {
+        val r = reduceSafetyWith(
+            seatedState(), SafetyInput.Tick, ingressAt(300), 0, policy, separationConfirmed = setOf(ingressDevice),
+        )
+        val a = r.state.devices.getValue(ingressDevice).assessment!!
+        assertEquals(SafetyStatus.DANGER, a.status)
+        assertEquals(ReasonCode.SEPARATION_CONFIRMED, a.primaryReason)
+        assertTrue(a.evidenceIds.any { it.value.startsWith("SEPARATION_CONFIRMED:") })
+    }
+
+    @Test
+    fun `OBS-T16 injected SEPARATION_CONFIRMED without a session has no effect`() {
+        var state = SafetyState.EMPTY
+        state = reduceSafety(
+            state,
+            SafetyInput.Configure(ingressDevice, ingressProfile(), true, true, false, false, ingressAt(0)),
+            ingressAt(0), 0, policy,
+        ).state
+        val r = reduceSafetyWith(state, SafetyInput.Tick, ingressAt(300), 0, policy, setOf(ingressDevice))
+        assertNotEquals(SafetyStatus.DANGER, r.state.devices.getValue(ingressDevice).assessment!!.status)
+    }
+
+    @Test
+    fun `a lost link never produces SEPARATION_CONFIRMED`() {
+        var state = seatedState()
+        state = reduceSafety(
+            state,
+            SafetyInput.Platform(
+                PlatformEvent.LinkChanged(ingressDevice, LinkState.DISCONNECTED, LinkCause.TIMEOUT, 1), ingressAt(1_000),
+            ),
+            ingressAt(1_000), 0, policy,
+        ).state
+        val r = reduceSafety(state, SafetyInput.Tick, ingressAt(100_000), 0, policy)
+        val a = r.state.devices.getValue(ingressDevice).assessment!!
+        assertNotEquals(ReasonCode.SEPARATION_CONFIRMED, a.primaryReason)
+        assertEquals(SafetyStatus.ATTENTION_REQUIRED, a.status)
+    }
+}
