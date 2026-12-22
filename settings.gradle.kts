@@ -21,5 +21,6 @@ include(
     ":core-alarm",
     ":core-engine",
     ":test-fixtures",
-    // Moduli successivi (issue dedicate): adapters:simulator, integration-tests.
+    ":integration-tests",
+    // Moduli successivi (issue dedicate): adapters:simulator.
 )
