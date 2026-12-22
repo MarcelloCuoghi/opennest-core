@@ -18,6 +18,7 @@ dependencyResolutionManagement {
 include(
     ":core-api",
     ":core-safety",
-    // Moduli successivi (issue dedicate): core-alarm, core-engine,
+    ":core-alarm",
+    // Moduli successivi (issue dedicate): core-engine,
     // adapters:simulator, test-fixtures, integration-tests.
 )
