@@ -5,7 +5,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +22,7 @@ import org.opennest.core.alarm.isAlarmPolicyValid
 import org.opennest.core.api.Deadline
 import org.opennest.core.api.DeliveryOutcome
 import org.opennest.core.api.DeliveryReceipt
+import org.opennest.core.api.DeliveryStatus
 import org.opennest.core.api.DeviceId
 import org.opennest.core.api.MonotonicInstant
 import org.opennest.core.api.RecoveryGap
@@ -71,8 +72,15 @@ class OpenNestEngine(
     private var alarm: AlarmState = AlarmState.EMPTY
     private var lastCommitAt: MonotonicInstant? = null
     private var deadline: Deadline? = null
-    private var unsavedAudit: List<AuditEnvelope> = emptyList()
+    private val unsavedAudit = ArrayDeque<AuditEnvelope>()
+    private var discardedAudit = 0L
     private var stateLost = false
+
+    /** `load()` non è riuscita: i dati salvati potrebbero essere validi e non si sovrascrivono (ENG-014). */
+    private var storeProtected = false
+
+    /** Ripiego quando `scheduleAt` lancia. */
+    private var fallbackTimer: Job? = null
 
     /** Dopo `Unreadable`: dispositivi il cui primo `Configure` è già stato accettato (ENG-T14). */
     private val configuredSinceLoss = mutableSetOf<DeviceId>()
@@ -82,18 +90,25 @@ class OpenNestEngine(
     init {
         // Vale anche se lo scope dell'host è cancellato o l'engine termina per un errore.
         job.invokeOnCompletion {
-            queue.close()
-            scheduler.cancel()
-            mutableSnapshot.update { it.copy(phase = EnginePhase.CLOSED) }
+            markClosed(it)
+            runCatching { scheduler.cancel() }
+        }
+    }
+
+    /** L'engine non elabora più input: lo dichiara subito, anche se un effetto non cooperativo è ancora in volo. */
+    private fun markClosed(failure: Throwable?) {
+        queue.close()
+        mutableSnapshot.update { it.copy(phase = EnginePhase.CLOSED) }
+        if (!started.isCompleted) {
             // Mai una `CancellationException`: chi attende `start` la scambierebbe per la propria cancellazione.
-            val cause = it.takeUnless { e -> e is CancellationException }
+            val cause = failure.takeUnless { it is CancellationException }
             started.completeExceptionally(cause ?: IllegalStateException("engine chiuso prima della fine dell'avvio"))
         }
     }
 
     /** Thread-safe, non blocca. Ammesso anche prima di [start]; dopo [close] l'input è ignorato. */
     fun submit(input: EngineInput) {
-        if (!queue.submit(input)) diagnostics.report(EngineDiagnostic.InputIgnored(kindOf(input)))
+        if (!queue.submit(input)) report(EngineDiagnostic.InputIgnored(kindOf(input)))
     }
 
     /** Carica lo stato, esegue il ripristino (§5) e ritorna dopo il commit di ripristino. Una sola volta. */
@@ -101,7 +116,15 @@ class OpenNestEngine(
         check(startCalled.compareAndSet(false, true)) { "engine già avviato" }
         // Prima di ogni effetto e senza dispatch: un esito emesso subito dopo `execute` non va perso (ENG-015).
         engineScope.launch(start = CoroutineStart.UNDISPATCHED) { collectUpdates() }
-        engineScope.launch {
+        val main = engineScope.launch(start = CoroutineStart.LAZY) { run(previous) }
+        consumer = main // prima dell'avvio: `close()` deve sempre poterla attendere
+        main.start()
+        started.await()
+    }
+
+    private suspend fun run(previous: RecoveryGap?) {
+        var failure: Throwable? = null
+        try {
             recover(previous)
             mutableSnapshot.update { it.copy(phase = EnginePhase.RUNNING) }
             started.complete(Unit)
@@ -109,8 +132,14 @@ class OpenNestEngine(
                 val item = queue.next() ?: break
                 process(item)
             }
-        }.also { consumer = it }
-        started.await()
+        } catch (e: Throwable) {
+            failure = e
+            // Un host con `supervisorScope` non vedrebbe l'eccezione: la terminazione anomala si segnala qui.
+            if (e !is CancellationException) report(EngineDiagnostic.EngineTerminated(typeName(e)))
+            throw e
+        } finally {
+            markClosed(failure)
+        }
     }
 
     @Volatile
@@ -122,36 +151,63 @@ class OpenNestEngine(
      */
     suspend fun close() {
         queue.close()
-        consumer?.join()
-        job.cancelAndJoin()
+        try {
+            consumer?.join()
+        } finally {
+            job.cancel() // anche se chi chiama è annullato: mai un engine che ignora gli input ma risulta attivo
+        }
+        job.join()
     }
 
     private suspend fun collectUpdates() {
-        try {
-            delivery.updates.collect { submitReceipt(it.idempotencyKey, it.outcome) }
-        } catch (e: Throwable) {
-            rethrowIfCancelled(e)
-            diagnostics.report(EngineDiagnostic.UpdatesFailed(typeName(e)))
+        var retryMs = UPDATES_RETRY_MIN_MS
+        while (true) {
+            try {
+                delivery.updates.collect {
+                    retryMs = UPDATES_RETRY_MIN_MS
+                    submitReceipt(it.idempotencyKey, it.outcome)
+                }
+                report(EngineDiagnostic.UpdatesFailed("completed"))
+                return
+            } catch (e: Throwable) {
+                rethrowIfCancelled(e)
+                report(EngineDiagnostic.UpdatesFailed(typeName(e)))
+            }
+            // Senza esiti successivi un allarme interrotto non si riemette (ENG-015): ci si iscrive di nuovo.
+            delay(retryMs)
+            retryMs = (retryMs * 2).coerceAtMost(UPDATES_RETRY_MAX_MS)
         }
     }
 
     private fun submitReceipt(idempotencyKey: String, outcome: DeliveryOutcome) {
-        submit(EngineInput.Receipt(DeliveryReceipt(idempotencyKey, outcome.status, outcome.failureCode, clock.now())))
+        // `QUEUED` non è un esito: la voce tornerebbe eseguibile e ripartirebbe senza fine.
+        val valid = if (outcome.status == DeliveryStatus.QUEUED) {
+            DeliveryOutcome(DeliveryStatus.UNKNOWN, "invalid-outcome:QUEUED")
+        } else {
+            outcome
+        }
+        submit(EngineInput.Receipt(DeliveryReceipt(idempotencyKey, valid.status, valid.failureCode, clock.now())))
+    }
+
+    /** La diagnostica non deve mai fermare l'allarme. */
+    private fun report(event: EngineDiagnostic) {
+        runCatching { diagnostics.report(event) }
+    }
+
+    /** Solo audit e visualizzazione: un guasto dell'ora civile non ferma la valutazione. */
+    private fun wallClockMs(): Long = try {
+        wallClock.nowMs()
+    } catch (e: Exception) {
+        report(EngineDiagnostic.WallClockFailed(typeName(e)))
+        0L
     }
 
     // --- Ripristino (§5) ---
 
     private suspend fun recover(previous: RecoveryGap?) {
-        val loaded = try {
-            store.load()
-        } catch (e: Throwable) {
-            rethrowIfCancelled(e)
-            // Esito prudente: uno stato che non si riesce a leggere vale come illeggibile, mai come primo avvio.
-            diagnostics.report(EngineDiagnostic.LoadFailed(typeName(e)))
-            LoadResult.Unreadable(schemaVersion = null, diagnosticRef = "load-exception")
-        }
+        val loaded = load()
         val now = clock.now()
-        val wallClockMs = wallClock.nowMs()
+        val wallClockMs = wallClockMs()
         when (loaded) {
             LoadResult.Empty -> finishCycle(envelope("Recovery.Empty", now, wallClockMs))
             is LoadResult.Unreadable -> {
@@ -168,14 +224,33 @@ class OpenNestEngine(
         }
     }
 
+    /**
+     * Uno stato che non si riesce a leggere non vale mai come primo avvio. Se `load()` continua a lanciare si
+     * riparte come con `Unreadable`, ma senza commit per tutto il processo (`persistenceDegraded`): i dati
+     * salvati potrebbero essere validi e contenere incidenti aperti, da ripristinare al prossimo avvio.
+     */
+    private suspend fun load(): LoadResult {
+        repeat(LOAD_ATTEMPTS) { attempt ->
+            try {
+                return store.load()
+            } catch (e: Throwable) {
+                rethrowIfCancelled(e)
+                report(EngineDiagnostic.LoadFailed(typeName(e)))
+            }
+            if (attempt < LOAD_ATTEMPTS - 1) delay(LOAD_RETRY_MS)
+        }
+        storeProtected = true
+        return LoadResult.Unreadable(schemaVersion = null, diagnosticRef = "load-exception")
+    }
+
     // --- Ciclo per input (§4.1) ---
 
     private suspend fun process(item: QueuedInput) {
         // 2. Scadenza superata: confronto con `receivedAt`, non con `now` (ENG-011, ENG-T20).
         if (item.input != EngineInput.Tick && isDeadlinePassed(item.receivedAt)) {
-            runCycle(CycleInput.External(EngineInput.Tick), item.receivedAt, clock.now(), wallClock.nowMs())
+            runCycle(CycleInput.External(EngineInput.Tick), item.receivedAt, clock.now(), wallClockMs())
         }
-        runCycle(CycleInput.External(item.input), item.receivedAt, clock.now(), wallClock.nowMs())
+        runCycle(CycleInput.External(item.input), item.receivedAt, clock.now(), wallClockMs())
     }
 
     private fun isDeadlinePassed(receivedAt: MonotonicInstant): Boolean {
@@ -197,7 +272,7 @@ class OpenNestEngine(
         val result = reduceCycle(safety, alarm, input, receivedAt, now, wallClockMs, firstSinceLoss, safetyPolicy, alarmPolicy)
         val audit = envelope(input.kind, now, wallClockMs, result.safetyAudit, result.alarmAudit)
         if (result.clockViolation) {
-            diagnostics.report(EngineDiagnostic.ClockViolation(input.kind))
+            report(EngineDiagnostic.ClockViolation(input.kind))
             finishCycle(audit)
             return
         }
@@ -213,28 +288,56 @@ class OpenNestEngine(
 
     /** Punti 6–9: commit, scadenza, effetti, snapshot. */
     private suspend fun finishCycle(audit: AuditEnvelope, settledKey: String? = null) {
-        val pending = unsavedAudit + audit
-        val saved = commit(StateCommit(PersistedState(PersistedState.CURRENT_SCHEMA_VERSION, safety, alarm, audit.at), pending))
+        unsavedAudit += audit
+        if (unsavedAudit.size > MAX_UNSAVED_AUDIT) {
+            // Guasto lungo: la memoria del processo che deve suonare vale più dell'audit più vecchio.
+            unsavedAudit.removeFirst()
+            discardedAudit += 1
+        }
+        val saved = !storeProtected && commit(audit)
         if (saved) {
             lastCommitAt = audit.at
-            unsavedAudit = emptyList()
-        } else {
-            unsavedAudit = pending
+            unsavedAudit.clear()
+            discardedAudit = 0
         }
-        // Si ripianifica sempre, anche se la scadenza non è cambiata: quella precedente può essere già scattata.
-        val next = deadline
-        if (next == null) scheduler.cancel() else scheduler.scheduleAt(next.at, next.urgency) { submit(EngineInput.Tick) }
+        schedule(audit.at)
         effects.update(alarm, localOnly = !saved, settledKey = settledKey)
         publish(degraded = !saved)
     }
 
-    private suspend fun commit(change: StateCommit): Boolean = try {
-        store.commit(change)
+    private suspend fun commit(audit: AuditEnvelope): Boolean = try {
+        val truncated = if (discardedAudit == 0L) emptyList() else {
+            listOf(audit.copy(inputKind = "Audit.Truncated:$discardedAudit", safety = emptyList(), alarm = emptyList()))
+        }
+        val state = PersistedState(PersistedState.CURRENT_SCHEMA_VERSION, safety, alarm, audit.at)
+        store.commit(StateCommit(state, truncated + unsavedAudit))
         true
     } catch (e: Throwable) {
         rethrowIfCancelled(e)
-        diagnostics.report(EngineDiagnostic.CommitFailed(typeName(e)))
+        report(EngineDiagnostic.CommitFailed(typeName(e)))
         false
+    }
+
+    /**
+     * Si ripianifica sempre, anche se la scadenza non è cambiata: quella precedente può essere già scattata.
+     * Un guasto dello scheduler non deve impedire gli effetti che seguono: si ripiega su un timer del processo,
+     * meno affidabile (non tiene sveglio il telefono) ma sufficiente a non perdere l'escalation in primo piano.
+     */
+    private fun schedule(now: MonotonicInstant) {
+        fallbackTimer?.cancel()
+        fallbackTimer = null
+        val next = deadline
+        try {
+            if (next == null) scheduler.cancel() else scheduler.scheduleAt(next.at, next.urgency) { submit(EngineInput.Tick) }
+        } catch (e: Exception) {
+            report(EngineDiagnostic.SchedulerFailed(typeName(e)))
+            if (next == null) return
+            val waitMs = (next.at.elapsedSince(now) ?: 0L).coerceAtLeast(0L)
+            fallbackTimer = engineScope.launch {
+                delay(waitMs)
+                submit(EngineInput.Tick)
+            }
+        }
     }
 
     private fun publish(degraded: Boolean) {
@@ -269,4 +372,13 @@ class OpenNestEngine(
         safety = safety,
         alarm = alarm,
     )
+
+    /** Parametri tecnici, non soglie di sicurezza. */
+    private companion object {
+        const val LOAD_ATTEMPTS = 3
+        const val LOAD_RETRY_MS = 200L
+        const val UPDATES_RETRY_MIN_MS = 1_000L
+        const val UPDATES_RETRY_MAX_MS = 60_000L
+        const val MAX_UNSAVED_AUDIT = 1_000
+    }
 }

@@ -30,7 +30,10 @@ interface DeadlineScheduler {
 interface StateStore {
     suspend fun load(): LoadResult
 
-    /** Tutto o niente; in caso di errore lancia un'eccezione. */
+    /**
+     * Tutto o niente; in caso di errore lancia un'eccezione. Deve sempre ritornare o lanciare: finché è sospesa
+     * l'engine non valuta altri input.
+     */
     suspend fun commit(change: StateCommit)
 }
 
@@ -97,10 +100,18 @@ sealed interface EngineDiagnostic {
 
     data class ClockViolation(val inputKind: String) : EngineDiagnostic
 
+    /** L'engine è terminato per un'eccezione non prevista: nessun input sarà più elaborato. */
+    data class EngineTerminated(val exceptionType: String) : EngineDiagnostic
+
+    /** Scadenza affidata a un timer del processo: può arrivare in ritardo con il telefono in sospensione. */
+    data class SchedulerFailed(val exceptionType: String) : EngineDiagnostic
+
+    data class WallClockFailed(val exceptionType: String) : EngineDiagnostic
+
     data class LoadFailed(val exceptionType: String) : EngineDiagnostic
 
     data class CommitFailed(val exceptionType: String) : EngineDiagnostic
 
-    /** Il flusso `AlertDelivery.updates` è terminato con un errore: gli esiti successivi non arrivano più. */
+    /** `AlertDelivery.updates` è terminato: dopo un errore ci si iscrive di nuovo, dopo `"completed"` no. */
     data class UpdatesFailed(val exceptionType: String) : EngineDiagnostic
 }

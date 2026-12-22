@@ -68,7 +68,13 @@ internal fun reduceCycle(
             is CycleInput.External -> directAlarmInput(input.input)?.let(::add)
         }
         reduction.removedDevices.forEach { add(AlarmInput.DeviceRemoved(it)) }
-        reduction.changedAssessments.sortedBy { it.deviceId.value }.forEach { assessment ->
+        // Al ripristino si inviano tutte le valutazioni: `RuntimeRecovered` ha messo ogni dispositivo in attesa di
+        // una valutazione non transitoria (RFC-004 §10), e con una invariata l'escalation resterebbe ferma.
+        val assessments = when (input) {
+            is CycleInput.Recovery -> reduction.state.devices.values.mapNotNull { it.assessment }
+            is CycleInput.External -> reduction.changedAssessments
+        }
+        assessments.sortedBy { it.deviceId.value }.forEach { assessment ->
             add(AlarmInput.AssessmentChanged(assessment, reduction.sessionEvents.filter { it.deviceId == assessment.deviceId }))
         }
         add(AlarmInput.Tick)

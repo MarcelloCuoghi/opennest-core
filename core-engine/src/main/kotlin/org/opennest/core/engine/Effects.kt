@@ -71,19 +71,11 @@ internal class EffectRunner(
             entry.intent.idempotencyKey !in inFlight &&
             !(localOnly && entry.intent.channel == DeliveryChannel.REMOTE_MESSAGE)
 
-    private suspend fun deliver(intent: AlarmIntent): DeliveryOutcome {
-        val outcome = try {
-            delivery.execute(intent)
-        } catch (e: Throwable) {
-            rethrowIfCancelled(e)
-            return DeliveryOutcome(DeliveryStatus.UNKNOWN, "exception:${typeName(e)}")
-        }
-        // `QUEUED` non è un esito: la voce resterebbe eseguibile e ripartirebbe senza fine.
-        return if (outcome.status == DeliveryStatus.QUEUED) {
-            DeliveryOutcome(DeliveryStatus.UNKNOWN, "invalid-outcome:QUEUED")
-        } else {
-            outcome
-        }
+    private suspend fun deliver(intent: AlarmIntent): DeliveryOutcome = try {
+        delivery.execute(intent)
+    } catch (e: Throwable) {
+        rethrowIfCancelled(e)
+        DeliveryOutcome(DeliveryStatus.UNKNOWN, "exception:${typeName(e)}")
     }
 }
 
