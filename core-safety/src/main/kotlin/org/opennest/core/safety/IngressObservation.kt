@@ -103,8 +103,8 @@ internal fun ingestObservation(state: SafetyState, observation: DeviceObservatio
         nextIngressSequence = sequenceNo + 1,
         ordering = newMemory,
         latestBySignal = device.latestBySignal + (signal to record),
-        // Un record più recente cancella FAULT e UNAVAILABLE del segnale, non DEGRADED (§5.4).
-        faults = device.faults.filterNot { (s, f) -> s == signal && f.kind != SignalFaultKind.DEGRADED },
+        // Un record più recente cancella FAULT e UNAVAILABLE del segnale, non la marcatura DEGRADED (§5.4).
+        faults = device.faults - signal,
     )
     return IngressStep.Ok(state.withDevice(updated))
 }
@@ -112,8 +112,10 @@ internal fun ingestObservation(state: SafetyState, observation: DeviceObservatio
 internal fun ingestFault(state: SafetyState, event: AdapterEvent.Fault): IngressStep {
     val device = state.devices[event.deviceId] ?: return IngressStep.Reject(RejectReason.UNKNOWN_DEVICE)
     val profileSignals = profileSignals(device)
-    val signals = event.affectedSignals.ifEmpty { profileSignals }
-    if (!profileSignals.containsAll(signals)) return IngressStep.Reject(RejectReason.SIGNAL_NOT_IN_PROFILE)
+    // Un fault non si perde mai per un segnale ignoto: si applica ai segnali del profilo e si rifiuta solo
+    // se nessuno è noto (fail-safe: il primario resta correntemente guasto).
+    val signals = if (event.affectedSignals.isEmpty()) profileSignals else event.affectedSignals.intersect(profileSignals)
+    if (signals.isEmpty()) return IngressStep.Reject(RejectReason.SIGNAL_NOT_IN_PROFILE)
     val sequenceNo = device.nextIngressSequence
     val fault = SignalFault(SignalFaultKind.FAULT, event.code, sequenceNo)
     val updated = device.copy(
@@ -127,18 +129,12 @@ internal fun ingestCapabilityChanged(state: SafetyState, event: AdapterEvent.Cap
     val device = state.devices[event.deviceId] ?: return IngressStep.Reject(RejectReason.UNKNOWN_DEVICE)
     if (event.signal !in profileSignals(device)) return IngressStep.Reject(RejectReason.SIGNAL_NOT_IN_PROFILE)
     val sequenceNo = device.nextIngressSequence
-    val existing = device.faults[event.signal]
-    val faults = when (event.availability) {
-        RuntimeAvailability.AVAILABLE -> device.faults - event.signal
+    val updated = when (event.availability) {
+        RuntimeAvailability.AVAILABLE ->
+            device.copy(faults = device.faults - event.signal, degraded = device.degraded - event.signal)
         RuntimeAvailability.UNAVAILABLE ->
-            device.faults + (event.signal to SignalFault(SignalFaultKind.UNAVAILABLE, null, sequenceNo))
-        // Un fault più grave già presente non si declassa a DEGRADED (esito prudente).
-        RuntimeAvailability.DEGRADED ->
-            if (existing != null && existing.kind != SignalFaultKind.DEGRADED) {
-                device.faults
-            } else {
-                device.faults + (event.signal to SignalFault(SignalFaultKind.DEGRADED, null, sequenceNo))
-            }
+            device.copy(faults = device.faults + (event.signal to SignalFault(SignalFaultKind.UNAVAILABLE, null, sequenceNo)))
+        RuntimeAvailability.DEGRADED -> device.copy(degraded = device.degraded + event.signal)
     }
-    return IngressStep.Ok(state.withDevice(device.copy(nextIngressSequence = sequenceNo + 1, faults = faults)))
+    return IngressStep.Ok(state.withDevice(updated.copy(nextIngressSequence = sequenceNo + 1)))
 }

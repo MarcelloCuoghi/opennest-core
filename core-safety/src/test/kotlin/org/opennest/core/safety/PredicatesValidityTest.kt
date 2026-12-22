@@ -184,8 +184,7 @@ class PredicatesValidityTest {
 
     @Test
     fun `canReduceRisk condizione 4 un segnale DEGRADED non riduce il rischio`() {
-        val fault = SignalFault(SignalFaultKind.DEGRADED, null, ingressSequence = 5)
-        assertFalse(reduces(deviceWith(faults = mapOf(seat to fault))))
+        assertFalse(reduces(deviceWith().copy(degraded = setOf(seat))))
     }
 
     @Test

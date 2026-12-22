@@ -39,6 +39,7 @@ private fun recoverDevice(device: DeviceSafetyMemory, now: MonotonicInstant, pol
     return device.copy(
         link = recoveredLink,
         faults = emptyMap(),
+        degraded = emptySet(),
         ordering = device.ordering.copy(dedupKeysThisConnection = emptyList()),
         session = session?.copy(endCandidate = null),
         primaryGap = gap,

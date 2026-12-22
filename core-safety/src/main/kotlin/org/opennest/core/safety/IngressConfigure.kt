@@ -60,6 +60,9 @@ internal fun isProfileValid(profile: DeviceProfile): Boolean {
 internal fun isPolicyComplete(profile: DeviceProfile, policy: SafetyPolicy): Boolean {
     if (policy.vehicleStopToleranceMs <= 0L || policy.coTravelMinMs <= 0L || policy.motionMaxAgeMs <= 0L) return false
     val profilePolicy = policy.byProfile[profile.profileId] ?: return false
+    // Durate negative o intervalli incoerenti disattiverebbero grazie e isteresi senza alcun rifiuto.
+    if (policy.recoveryGraceMs < 0L || policy.localLossEscalationMs < 0L) return false
+    if (profilePolicy.linkLossGraceMs < 0L || profilePolicy.syncTimeoutMs < 0L || profilePolicy.sessionEndConfirmMs < 0L) return false
     for ((signal, capability) in profile.capabilities) {
         val semantics = capability.semantics
         when (semantics.updateMode) {

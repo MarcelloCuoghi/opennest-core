@@ -204,10 +204,10 @@ class IngressObservationTest {
         h.observation(ingressLoad(), 1, ingressAt(100))
         h.capability(PhysicalSignal.SEAT_OCCUPANCY, RuntimeAvailability.DEGRADED, ingressAt(150))
         h.observation(ingressLoad(), 2, ingressAt(200))
-        assertEquals(SignalFaultKind.DEGRADED, h.device().faults.getValue(PhysicalSignal.SEAT_OCCUPANCY).kind)
+        assertTrue(PhysicalSignal.SEAT_OCCUPANCY in h.device().degraded)
         assertFalse(canReduceRisk(h.device(), PhysicalSignal.SEAT_OCCUPANCY, ingressAt(200), h.policy))
         h.capability(PhysicalSignal.SEAT_OCCUPANCY, RuntimeAvailability.AVAILABLE, ingressAt(300))
-        assertTrue(h.device().faults.isEmpty())
+        assertTrue(h.device().faults.isEmpty() && h.device().degraded.isEmpty())
     }
 
     @Test

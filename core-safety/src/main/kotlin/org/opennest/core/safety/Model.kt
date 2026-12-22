@@ -137,6 +137,11 @@ data class DeviceSafetyMemory(
     /** Ripristino senza sessione, dispositivo non ancora osservato. */
     val blindSinceRecovery: Boolean,
     val assessment: SafetyAssessment?,
+    /**
+     * Segnali marcati `DEGRADED` (RFC-003 §5.4): non riducono il rischio. Separati da [faults] perché si
+     * cancellano solo con `AVAILABLE` o con una nuova connessione, mai con un record più recente.
+     */
+    val degraded: Set<PhysicalSignal> = emptySet(),
 )
 
 /** Contesto di viaggio del **telefono** (RFC-003 §5.5): non prova nulla sul seggiolino. */

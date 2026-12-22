@@ -113,7 +113,10 @@ private fun maintainDevice(
         d = d.copy(link = d.link.copy(lostInTransit = false))
     }
     val usable = isPrimaryUsable(d, now, policy)
-    if (d.blindSinceRecovery && usable) d = d.copy(blindSinceRecovery = false)
+    // RFC-003 §8.3: si azzera al primo primario corrente (anche con stato UNKNOWN) o all'avvio di una sessione.
+    val primary = d.config.profile.primarySignal
+    val primaryCurrent = primary != null && recordValidity(d, primary, now, policy) == EvidenceValidity.CURRENT
+    if (d.blindSinceRecovery && primaryCurrent) d = d.copy(blindSinceRecovery = false)
     val gap = when {
         d.session == null || usable -> null
         else -> d.primaryGap ?: openPrimaryGap(d, now, eventAt, policy)

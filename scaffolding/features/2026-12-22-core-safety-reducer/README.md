@@ -37,6 +37,24 @@ Il lavoro è stato diviso in tre parti indipendenti (ingresso; sessione e decisi
 - `stateLost` su un dispositivo già configurato è ignorato (§10.4 parla del primo `Configure`).
 - Manca la verifica indipendente delle scelte prudenti prese dagli agenti sulle ambiguità della RFC (vedi i commenti nel codice).
 
+## Esito della review (/code-review high)
+
+Corretti (con test di regressione in `ReviewRegressionTest`):
+
+- `DEGRADED` condivideva lo slot dei fault: un `Fault` seguito da un nuovo record lo cancellava e il segnale tornava a poter ridurre il rischio. Ora la marcatura sta in `DeviceSafetyMemory.degraded`, cancellata solo da `AVAILABLE` o da una nuova connessione. Nota per la RFC-003 §7.1: lo slot unico di `SignalFault` è un difetto del modello; `SignalFaultKind.DEGRADED` resta nell'enum ma non è più usato.
+- Un `Fault` con un segnale ignoto veniva rifiutato per intero (fail-open sul primario): ora si applica ai segnali noti e si rifiuta solo se nessuno è noto.
+- `blindSinceRecovery` si azzera al primo primario corrente (§8.3), non solo se utilizzabile.
+- `Configure` rifiuta con `POLICY_MISSING` grazie e conferme negative.
+
+Aperti (non bloccanti):
+
+- La rimozione di un dispositivo non produce un record `DEVICE_CONFIGURED` di audit.
+- `ProcessRecovered` non registra l'intervallo non osservato (§10.5): `lastCommitAt` non è usato dal reducer.
+- Circa metà dei test unitari non porta un ID `OBS-T`/`CAP-` nel nome (CLAUDE.md).
+- `reduceSafetyWith` è `internal` ma nel bytecode JVM è pubblico: la garanzia su R2 dipende dalla visibilità Kotlin. Valutare di spostare l'iniezione in `test-fixtures` quando esisterà.
+- Zero resta ammesso per `sessionEndConfirmMs` e le grazie: l'RFC non lo vieta.
+- I merge commit degli agenti spariscono con lo squash della PR.
+
 ## Esito
 
 Modulo `core-safety` completo nelle sue parti: `./gradlew check` verde, 253 test. Restano: i test property-based sugli invarianti INV-001…012 e quelli model-based su sequenze casuali (RFC-003 §14, ultima riga), gli esempi §15 come scenari.

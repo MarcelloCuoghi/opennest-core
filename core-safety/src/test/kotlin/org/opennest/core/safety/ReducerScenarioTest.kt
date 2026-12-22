@@ -424,3 +424,102 @@ class SeparationConfirmedTest {
         assertEquals(SafetyStatus.ATTENTION_REQUIRED, a.status)
     }
 }
+
+/** Rilievi della review (issue #12): esiti fail-open sul segnale primario. */
+class ReviewRegressionTest {
+    private val policy = ingressPolicy()
+    private var state = SafetyState.EMPTY
+    private var seq = 0L
+
+    private fun go(ms: Long, input: SafetyInput): SafetyReduction {
+        val r = reduceSafety(state, input, ingressAt(ms), 0, policy)
+        state = r.state
+        return r
+    }
+
+    private fun seated() {
+        go(0, SafetyInput.Configure(ingressDevice, ingressProfile(), true, true, false, false, ingressAt(0)))
+        go(100, SafetyInput.Platform(PlatformEvent.LinkChanged(ingressDevice, LinkState.CONNECTING, null, 1), ingressAt(100)))
+        go(100, SafetyInput.Platform(PlatformEvent.LinkChanged(ingressDevice, LinkState.CONNECTED, null, 1), ingressAt(100)))
+        reading(200, LoadState.LOAD_DETECTED)
+    }
+
+    private fun reading(ms: Long, s: LoadState) {
+        seq += 1
+        val o = DeviceObservation(ingressDevice, SignalValue.SeatLoad(s), ObservationQuality.DIRECT, seq, "e1", "k$seq", null)
+        go(ms, SafetyInput.Adapter(AdapterEvent.Observation(o), ingressAt(ms)))
+    }
+
+    private fun device() = state.devices.getValue(ingressDevice)
+
+    @Test
+    fun `DEGRADED survives a fault and a newer record and never lets NO_LOAD reduce the risk`() {
+        seated()
+        go(300, SafetyInput.Adapter(
+            AdapterEvent.CapabilityChanged(ingressDevice, org.opennest.core.api.PhysicalSignal.SEAT_OCCUPANCY, org.opennest.core.api.RuntimeAvailability.DEGRADED),
+            ingressAt(300),
+        ))
+        go(400, SafetyInput.Adapter(
+            AdapterEvent.Fault(ingressDevice, org.opennest.core.api.FaultCode.SENSOR_ERROR, setOf(org.opennest.core.api.PhysicalSignal.SEAT_OCCUPANCY), true),
+            ingressAt(400),
+        ))
+        reading(500, LoadState.NO_LOAD)
+        assertTrue(org.opennest.core.api.PhysicalSignal.SEAT_OCCUPANCY in device().degraded)
+        go(10_000, SafetyInput.Tick)
+        assertTrue(device().session != null)
+        assertNotEquals(SafetyStatus.EMPTY_OBSERVED, device().assessment!!.status)
+        assertEquals(ReasonCode.NEGATIVE_EVIDENCE_UNVERIFIED, device().assessment!!.primaryReason)
+    }
+
+    @Test
+    fun `AVAILABLE clears the DEGRADED marking`() {
+        seated()
+        val sig = org.opennest.core.api.PhysicalSignal.SEAT_OCCUPANCY
+        go(300, SafetyInput.Adapter(AdapterEvent.CapabilityChanged(ingressDevice, sig, org.opennest.core.api.RuntimeAvailability.DEGRADED), ingressAt(300)))
+        go(400, SafetyInput.Adapter(AdapterEvent.CapabilityChanged(ingressDevice, sig, org.opennest.core.api.RuntimeAvailability.AVAILABLE), ingressAt(400)))
+        assertTrue(device().degraded.isEmpty())
+    }
+
+    @Test
+    fun `a fault listing an unknown signal still applies to the known primary`() {
+        seated()
+        val unknown = org.opennest.core.api.PhysicalSignal.VEHICLE_DOOR
+        val r = go(
+            300,
+            SafetyInput.Adapter(
+                AdapterEvent.Fault(
+                    ingressDevice, org.opennest.core.api.FaultCode.SENSOR_ERROR,
+                    setOf(org.opennest.core.api.PhysicalSignal.SEAT_OCCUPANCY, unknown), true,
+                ),
+                ingressAt(300),
+            ),
+        )
+        assertNull(r.rejected)
+        assertEquals(ReasonCode.DEVICE_FAULT, device().assessment!!.primaryReason)
+        assertEquals(SafetyStatus.ATTENTION_REQUIRED, device().assessment!!.status)
+    }
+
+    @Test
+    fun `a fault listing only unknown signals is rejected`() {
+        seated()
+        val r = go(
+            300,
+            SafetyInput.Adapter(
+                AdapterEvent.Fault(ingressDevice, org.opennest.core.api.FaultCode.SENSOR_ERROR, setOf(org.opennest.core.api.PhysicalSignal.VEHICLE_DOOR), true),
+                ingressAt(300),
+            ),
+        )
+        assertEquals(RejectReason.SIGNAL_NOT_IN_PROFILE, r.rejected)
+    }
+
+    @Test
+    fun `a negative grace in the policy is rejected as POLICY_MISSING`() {
+        val bad = policy.copy(recoveryGraceMs = -1)
+        val r = reduceSafety(
+            SafetyState.EMPTY,
+            SafetyInput.Configure(ingressDevice, ingressProfile(), true, true, false, false, ingressAt(0)),
+            ingressAt(0), 0, bad,
+        )
+        assertEquals(RejectReason.POLICY_MISSING, r.rejected)
+    }
+}

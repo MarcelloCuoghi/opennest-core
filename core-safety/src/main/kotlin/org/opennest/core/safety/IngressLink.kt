@@ -54,6 +54,7 @@ private fun markConnected(device: DeviceSafetyMemory, connectionId: Long?, recei
             lostInTransit = false,
         ),
         faults = emptyMap(),
+        degraded = emptySet(),
         ordering = device.ordering.copy(dedupKeysThisConnection = emptyList()),
     )
 

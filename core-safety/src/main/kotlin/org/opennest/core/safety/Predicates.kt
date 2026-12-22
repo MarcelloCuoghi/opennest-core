@@ -64,7 +64,7 @@ internal fun canReduceRisk(
             capability.semantics.ordering == OrderingGuarantee.DEVICE_SEQUENCE ||
                 capability.semantics.ordering == OrderingGuarantee.CONNECTION_ORDER
             ) &&
-        device.faults[signal]?.kind != SignalFaultKind.DEGRADED &&
+        signal !in device.degraded &&
         device.config.monitoringClass != MonitoringClass.RESEARCH_ONLY &&
         !(record.connectSample && !capability.semantics.connectSampleFresh)
 }
