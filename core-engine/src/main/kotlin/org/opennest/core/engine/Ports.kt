@@ -31,8 +31,9 @@ interface StateStore {
     suspend fun load(): LoadResult
 
     /**
-     * Tutto o niente; in caso di errore lancia un'eccezione. Deve sempre ritornare o lanciare: finché è sospesa
-     * l'engine non valuta altri input.
+     * Tutto o niente; in caso di errore lancia un'eccezione. Oltre [StoreTimeouts.commitMs] l'engine la annulla e
+     * prosegue come dopo un commit fallito. Non deve bloccare il thread di chi chiama e deve rispettare la
+     * cancellazione: finché non termina davvero non si salva più nulla, e `close()` la attende.
      */
     suspend fun commit(change: StateCommit)
 }
@@ -113,11 +114,13 @@ sealed interface EngineDiagnostic {
 
     data class WallClockFailed(val exceptionType: String) : EngineDiagnostic
 
+    /** [exceptionType] vale `"timeout"` se il tentativo è scaduto. */
     data class LoadFailed(val exceptionType: String) : EngineDiagnostic
 
     /** Perdita di stato all'avvio: lo snapshot può richiuderla prima che l'interfaccia la osservi. */
     data class StateUnreadable(val schemaVersion: Int?, val diagnosticRef: String) : EngineDiagnostic
 
+    /** [exceptionType] vale `"timeout"` se il commit è scaduto: potrebbe concludersi in seguito. */
     data class CommitFailed(val exceptionType: String) : EngineDiagnostic
 
     /** `AlertDelivery.updates` è terminato: dopo un errore ci si iscrive di nuovo, dopo `"completed"` no. */
