@@ -22,5 +22,5 @@ include(
     ":core-engine",
     ":test-fixtures",
     ":integration-tests",
-    // Modulo successivo (issue dedicata): adapters:simulator.
+    ":adapters:simulator",
 )
