@@ -53,17 +53,20 @@ class OpenNestEngine(
     private val auditIdentity: AuditIdentity,
     private val diagnostics: EngineDiagnostics = EngineDiagnostics.NONE,
     storeTimeouts: StoreTimeouts = StoreTimeouts(),
+    /** Limite di `AlertDelivery.execute` (§4.2). Valore di partenza, da confermare con misure su telefoni reali. */
+    deliveryTimeoutMs: Long = 5_000,
 ) {
     init {
         require(isAlarmPolicyValid(alarmPolicy)) {
             "policy di allarme non valida (RFC-004 §14): servono step CRITICAL immediati, visivo e sonoro o aptico"
         }
+        require(deliveryTimeoutMs > 0) { "il limite di tempo della consegna deve essere positivo" }
     }
 
     private val job = Job(scope.coroutineContext[Job])
     private val engineScope = scope + job
     private val queue = InputQueue(clock)
-    private val effects = EffectRunner(engineScope, delivery, ::submitReceipt)
+    private val effects = EffectRunner(engineScope, delivery, deliveryTimeoutMs, ::submitReceipt)
     private val storeAccess = StoreAccess(engineScope, store, clock, storeTimeouts, ::report)
     private val commitRetryMs = storeTimeouts.commitRetryMs
     private val mutableSnapshot = MutableStateFlow(EngineSnapshot.STARTING)
@@ -306,6 +309,7 @@ class OpenNestEngine(
             unsavedAudit.removeFirst()
             discardedAudit += 1
         }
+        effects.announce(alarm)
         val saved = !storeProtected && commit(audit)
         if (saved) {
             lastCommitAt = audit.at

@@ -2,9 +2,12 @@ package org.opennest.core.engine
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.opennest.core.alarm.AlarmState
 import org.opennest.core.alarm.OutboxEntry
 import org.opennest.core.api.AlarmIntent
@@ -21,19 +24,30 @@ private val AlarmIntent.lane: Lane
 /**
  * Esecuzione degli intenti a partire dall'outbox (RFC-007 §4.2, ENG-004, ENG-012): in serie per corsia e
  * nell'ordine dell'outbox, in parallelo tra corsie. Si saltano le voci obsolete e quelle in [inFlight].
+ *
+ * Un `execute` che non ritorna entro [timeoutMs] dà `UNKNOWN` e libera la corsia (ENG-018). Non si annulla
+ * subito: un allarme lento a partire deve comunque suonare. Si annulla quando parte la voce successiva della
+ * corsia, perché un vecchio `ALERT_STOP` non zittisca un allarme nuovo, né un vecchio `ALERT` riparta dopo lo stop.
  */
 internal class EffectRunner(
     private val scope: CoroutineScope,
     private val delivery: AlertDelivery,
+    private val timeoutMs: Long,
     private val onOutcome: (idempotencyKey: String, outcome: DeliveryOutcome) -> Unit,
 ) {
     private val lock = Any()
     private var alarm: AlarmState = AlarmState.EMPTY
     private var localOnly = false
 
+    /** Stato in corso di commit: non autorizza nessuna voce, ma quelle che rende obsolete non partono più. */
+    private var upcoming: AlarmState = AlarmState.EMPTY
+
     /** Chiavi da `execute` fino all'elaborazione della ricevuta; non si persiste. */
     private val inFlight = mutableSetOf<String>()
     private val busyLanes = mutableSetOf<Lane>()
+
+    /** Prima del commit di [alarm]. */
+    fun announce(alarm: AlarmState) = synchronized(lock) { upcoming = alarm }
 
     /**
      * Nuovo stato di riferimento, dopo il commit. Con [localOnly] (commit fallito, ENG-006) lo stato è
@@ -43,6 +57,7 @@ internal class EffectRunner(
     fun update(alarm: AlarmState, localOnly: Boolean, settledKey: String?) {
         val idle = synchronized(lock) {
             this.alarm = alarm
+            upcoming = alarm
             this.localOnly = localOnly
             if (settledKey != null) inFlight -= settledKey
             val lanes = alarm.outbox.values.filter(::isExecutable).mapTo(LinkedHashSet()) { it.intent.lane }
@@ -51,11 +66,14 @@ internal class EffectRunner(
         idle.forEach { lane -> scope.launch { runLane(lane) } }
     }
 
+    /** `execute` scaduti e forse ancora in corso, al più uno per corsia. */
+    private val overdue = mutableMapOf<Lane, Job>()
+
     private suspend fun runLane(lane: Lane) {
         while (true) {
             val intent = takeNext(lane) ?: return
-            val outcome = deliver(intent)
-            onOutcome(intent.idempotencyKey, outcome)
+            synchronized(lock) { overdue.remove(lane) }?.cancel()
+            deliver(lane, intent)
         }
     }
 
@@ -67,15 +85,36 @@ internal class EffectRunner(
     }
 
     private fun isExecutable(entry: OutboxEntry): Boolean =
+        entry.intent.idempotencyKey !in inFlight && isDue(entry)
+
+    private fun isDue(entry: OutboxEntry): Boolean =
         entry.status == DeliveryStatus.QUEUED && !entry.obsolete &&
-            entry.intent.idempotencyKey !in inFlight &&
+            upcoming.outbox[entry.intent.idempotencyKey]?.obsolete != true &&
             !(localOnly && entry.intent.channel == DeliveryChannel.REMOTE_MESSAGE)
 
-    private suspend fun deliver(intent: AlarmIntent): DeliveryOutcome = try {
-        delivery.execute(intent)
-    } catch (e: Throwable) {
-        rethrowIfCancelled(e)
-        DeliveryOutcome(DeliveryStatus.UNKNOWN, "exception:${typeName(e)}")
+    /** All'avvio effettivo: lo stato può essere cambiato dopo [takeNext]. Se la voce non è più dovuta la rilascia. */
+    private fun confirm(intent: AlarmIntent): Boolean = synchronized(lock) {
+        val key = intent.idempotencyKey
+        val due = alarm.outbox[key]?.let(::isDue) == true
+        if (!due) inFlight -= key
+        due
+    }
+
+    private suspend fun deliver(lane: Lane, intent: AlarmIntent) {
+        // In una coroutine propria: il limite vale anche se la porta ignora la cancellazione.
+        // Esito nullo: voce non più dovuta, nessuna ricevuta.
+        val attempt = scope.async { runCatching { if (confirm(intent)) delivery.execute(intent) else null } }
+        val result = withTimeoutOrNull(timeoutMs) { attempt.await() }
+        currentCoroutineContext().ensureActive()
+        if (result != null) {
+            val outcome = result.getOrElse { DeliveryOutcome(DeliveryStatus.UNKNOWN, "exception:${typeName(it)}") }
+            if (outcome != null) onOutcome(intent.idempotencyKey, outcome)
+            return
+        }
+        synchronized(lock) { overdue[lane] = attempt }
+        onOutcome(intent.idempotencyKey, DeliveryOutcome(DeliveryStatus.UNKNOWN, "timeout"))
+        // Un esito in ritardo vale come uno successivo (ENG-015); un errore non aggiunge nulla a `UNKNOWN`.
+        scope.launch { attempt.await().getOrNull()?.let { onOutcome(intent.idempotencyKey, it) } }
     }
 }
 

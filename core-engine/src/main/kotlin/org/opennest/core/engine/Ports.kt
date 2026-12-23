@@ -43,6 +43,10 @@ interface AlertDelivery {
      * Ritorna quando la piattaforma ha accettato o rifiutato la richiesta; per un `ALERT` continuo,
      * all'avvio. Non sospende per la durata dell'allarme, altrimenti l'`ALERT_STOP` della stessa corsia
      * non partirebbe mai.
+     *
+     * Oltre il limite di tempo l'engine registra `UNKNOWN` e libera la corsia, ma la chiamata prosegue: si annulla
+     * quando parte la voce successiva della corsia. Un intento con `intentSeq` minore dell'ultimo ricevuto per lo
+     * stesso incidente e canale si ignora: può essere una chiamata vecchia che si conclude in ritardo.
      */
     suspend fun execute(intent: AlarmIntent): DeliveryOutcome
 
