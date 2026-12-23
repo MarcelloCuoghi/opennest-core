@@ -52,12 +52,15 @@ interface AlertDelivery {
 data class DeliveryUpdate(val idempotencyKey: String, val outcome: DeliveryOutcome)
 
 sealed interface LoadResult {
-    /** Primo avvio. */
+    /** Primo avvio: non è mai esistito uno stato salvato. Mai dopo una quarantena o una cancellazione per errore. */
     data object Empty : LoadResult
 
     data class Loaded(val state: PersistedState) : LoadResult
 
-    /** Lo store conserva i dati illeggibili in [diagnosticRef] e non li sovrascrive (ENG-014). */
+    /**
+     * Lo store conserva i dati illeggibili in [diagnosticRef] e non li sovrascrive (ENG-014). Ogni `load()` successiva,
+     * anche in un altro processo, restituisce ancora `Unreadable` finché un commit non riesce (ENG-016).
+     */
     data class Unreadable(val schemaVersion: Int?, val diagnosticRef: String) : LoadResult
 }
 
@@ -111,6 +114,9 @@ sealed interface EngineDiagnostic {
     data class WallClockFailed(val exceptionType: String) : EngineDiagnostic
 
     data class LoadFailed(val exceptionType: String) : EngineDiagnostic
+
+    /** Perdita di stato all'avvio: lo snapshot può richiuderla prima che l'interfaccia la osservi. */
+    data class StateUnreadable(val schemaVersion: Int?, val diagnosticRef: String) : EngineDiagnostic
 
     data class CommitFailed(val exceptionType: String) : EngineDiagnostic
 

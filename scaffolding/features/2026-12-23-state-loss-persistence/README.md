@@ -17,6 +17,8 @@ Con la RFC-007 0.1, un processo terminato dopo il commit dello stato vuoto e pri
 | 2026-12-23 | `stateLost` in `PersistedState`, senza elenco di dispositivi | Un dispositivo già configurato è nello stato di sicurezza: l'elenco sarebbe un duplicato |
 | 2026-12-23 | Nuovo input `ConfigurationCompleted` | L'engine non sa quanti dispositivi sono associati. Senza una fine, ogni dispositivo aggiunto in seguito partirebbe con una sessione presunta |
 | 2026-12-23 | Un `Configure` rifiutato blocca la chiusura della perdita | Quel dispositivo non ha ancora la sua sessione presunta |
+| 2026-12-23 | Se `load()` lancia, `ConfigurationCompleted` non chiude la perdita | In quel processo non si salva nulla (ENG-016) |
+| 2026-12-23 | Nuovo evento diagnostico `StateUnreadable` | Lo snapshot può tornare a `stateLost = false` prima che l'interfaccia lo osservi |
 | 2026-12-23 | `CURRENT_SCHEMA_VERSION` resta 1 | Nessuna serializzazione è ancora stata pubblicata |
 
 ## Compatibilità
@@ -26,3 +28,9 @@ Con la RFC-007 0.1, un processo terminato dopo il commit dello stato vuoto e pri
 ## Verifica
 
 `./gradlew check` verde. Campagna di 35.000 sequenze (seed da 7000000) senza violazioni, con 1.742 crash a perdita aperta. Tolto il ripristino del campo, oppure il blocco dopo un rifiuto, i test falliscono.
+
+Dopo le correzioni della review: `check` verde e altre 20.000 sequenze (seed da 8000000) senza violazioni. Il generatore non produce `Configure` rifiutati per profilo o policy: quel caso è coperto solo da `EngineRecoveryTest`.
+
+## Questione aperta per il curatore
+
+Dispositivo abilitato ma `RESEARCH_ONLY` (per esempio firmware non più supportato) con una sessione aperta: se lo stato va perso, riparte **senza** sessione presunta e l'eventuale incidente critico è dimenticato. I testi divergono: OBS-018, RFC-003 §8.2 e VAL-39 dicono «ogni dispositivo abilitato»; RFC-003 §10.4 e RFC-007 §5 dicono «abilitato e idoneo». Il codice segue §10.4. Comportamento precedente a questa modifica.

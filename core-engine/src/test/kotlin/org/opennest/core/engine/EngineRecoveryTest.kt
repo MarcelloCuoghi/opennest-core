@@ -229,6 +229,8 @@ class EngineRecoveryTest {
         // I dati non letti potrebbero essere validi: nessun commit li sovrascrive, e lo snapshot lo dichiara.
         p.at(0, Synthetic.configure(DEV))
         assertTrue(p.snapshot.persistenceDegraded)
+        p.at(0, EngineInput.ConfigurationCompleted)
+        assertTrue(p.snapshot.stateLost, "nulla è stato salvato: la perdita non si chiude")
         assertTrue(host.memory.commits.isEmpty())
         assertEquals(SessionOrigin.STATE_LOSS, p.snapshot.sessions.getValue(DEV).origin)
         assertTrue(ReasonCode.STATE_LOST in p.snapshot.assessments.getValue(DEV).reasons)
@@ -310,6 +312,20 @@ class EngineRecoveryTest {
         assertEquals(SessionOrigin.STATE_LOSS, p.session?.origin)
         p.fireAt(10_000)
         assertEquals(AlarmLevel.CRITICAL, p.incident(RiskFamily.POSSIBLE_SEPARATION).level)
+    }
+
+    @Test
+    fun `ENG-T24 a crash with the first commit failed does not forget the loss`() = runTest {
+        val host = TestHost(this, unreadable)
+        host.memory.beforeCommit = { error("commit fallito (iniettato)") }
+        val first = host.started()
+        assertTrue(EngineDiagnostic.StateUnreadable(99, "quarantine-1") in first.diagnostics)
+        first.kill()
+        host.memory.beforeCommit = {}
+
+        val p = host.started()
+        p.at(0, Synthetic.configure(DEV))
+        assertEquals(SessionOrigin.STATE_LOSS, p.session?.origin)
     }
 
     @Test

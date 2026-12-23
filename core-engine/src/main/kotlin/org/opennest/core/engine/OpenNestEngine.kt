@@ -212,6 +212,7 @@ class OpenNestEngine(
             LoadResult.Empty -> finishCycle(envelope("Recovery.Empty", now, wallClockMs))
             is LoadResult.Unreadable -> {
                 stateLost = true
+                report(EngineDiagnostic.StateUnreadable(loaded.schemaVersion, loaded.diagnosticRef))
                 finishCycle(envelope("Recovery.Unreadable", now, wallClockMs))
             }
             is LoadResult.Loaded -> {
@@ -289,7 +290,8 @@ class OpenNestEngine(
         deadline = result.deadline
         // Nello stesso commit dell'input: un crash prima lascia la perdita aperta, mai il contrario.
         val completed = (input as? CycleInput.External)?.input == EngineInput.ConfigurationCompleted
-        if (completed && rejectedSinceLoss.isEmpty()) stateLost = false
+        // Senza commit possibili (`storeProtected`) la chiusura non sarebbe mai salvata: la perdita resta dichiarata.
+        if (completed && rejectedSinceLoss.isEmpty() && !storeProtected) stateLost = false
 
         val receiptKey = ((input as? CycleInput.External)?.input as? EngineInput.Receipt)?.receipt?.idempotencyKey
         finishCycle(audit, receiptKey)
