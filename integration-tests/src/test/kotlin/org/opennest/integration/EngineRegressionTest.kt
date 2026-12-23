@@ -37,7 +37,7 @@ class EngineRegressionTest {
      * transizioni (§13), quindi il critico risultava ancora `ACTIVE` e l'avviso di degrado non si apriva più.
      */
     @Test
-    fun `ALM-T31 a hardware alarm that ends does not hide a degraded monitoring`() {
+    fun `ALM-T64 a hardware alarm that ends does not hide a degraded monitoring`() {
         Campaign.run(
             listOf(
                 enabled, connected,
@@ -55,7 +55,7 @@ class EngineRegressionTest {
      * non supportato l'incidente restava invece `RESOLUTION_PENDING`, senza suono, mentre l'allarme è attivo.
      */
     @Test
-    fun `ALM-T44 a hardware alarm active again returns ACTIVE even if the profile became research only`() {
+    fun `ALM-T65 a hardware alarm active again returns ACTIVE even if the profile became research only`() {
         Campaign.run(
             listOf(
                 enabled, connected,

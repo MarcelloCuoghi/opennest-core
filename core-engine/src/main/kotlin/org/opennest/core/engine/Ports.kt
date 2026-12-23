@@ -67,6 +67,8 @@ data class PersistedState(
     val safety: SafetyState,
     val alarm: AlarmState,
     val lastCommitAt: MonotonicInstant?,
+    /** Perdita di stato non ancora chiusa da `ConfigurationCompleted` (§5): sopravvive alla morte del processo. */
+    val stateLost: Boolean,
 ) {
     companion object {
         const val CURRENT_SCHEMA_VERSION: Int = 1

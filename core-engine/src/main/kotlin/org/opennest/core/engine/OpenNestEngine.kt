@@ -82,8 +82,8 @@ class OpenNestEngine(
     /** Ripiego quando `scheduleAt` lancia. */
     private var fallbackTimer: Job? = null
 
-    /** Dopo `Unreadable`: dispositivi il cui primo `Configure` è già stato accettato (ENG-T14). */
-    private val configuredSinceLoss = mutableSetOf<DeviceId>()
+    /** Dopo una perdita: dispositivi il cui primo `Configure` è stato rifiutato. Finché ce ne sono, la perdita resta aperta. */
+    private val rejectedSinceLoss = mutableSetOf<DeviceId>()
 
     val snapshot: StateFlow<EngineSnapshot> = mutableSnapshot.asStateFlow()
 
@@ -218,6 +218,7 @@ class OpenNestEngine(
                 safety = loaded.state.safety
                 alarm = loaded.state.alarm
                 lastCommitAt = loaded.state.lastCommitAt
+                stateLost = loaded.state.stateLost
                 val gap = previous ?: RecoveryGap(TerminationCause.UNKNOWN, null)
                 runCycle(CycleInput.Recovery(gap, lastCommitAt), now, now, wallClockMs)
             }
@@ -266,11 +267,18 @@ class OpenNestEngine(
             finishCycle(envelope(input.kind, now, wallClockMs, safety = listOf(record)))
             return
         }
-        val firstSinceLoss = configure != null && stateLost && configure.deviceId !in configuredSinceLoss
+        // Un dispositivo già configurato dopo la perdita è nello stato (ENG-T14), anche se il processo è cambiato.
+        val firstSinceLoss = configure != null && stateLost &&
+            configure.deviceId !in safety.devices && configure.deviceId !in safety.retiredDevices
 
         // 4–5. Reducer, nell'ordine canonico.
         val result = reduceCycle(safety, alarm, input, receivedAt, now, wallClockMs, firstSinceLoss, safetyPolicy, alarmPolicy)
         val audit = envelope(input.kind, now, wallClockMs, result.safetyAudit, result.alarmAudit)
+        if (configure != null && firstSinceLoss) {
+            // La rimozione di un dispositivo sconosciuto è rifiutata, ma non lascia nulla da monitorare.
+            if (result.safetyRejected && configure.profile != null) rejectedSinceLoss += configure.deviceId
+            else rejectedSinceLoss -= configure.deviceId
+        }
         if (result.clockViolation) {
             report(EngineDiagnostic.ClockViolation(input.kind))
             finishCycle(audit)
@@ -279,8 +287,9 @@ class OpenNestEngine(
         safety = result.safety
         alarm = result.alarm
         deadline = result.deadline
-        // Un primo `Configure` rifiutato non consuma `stateLost`: il successivo deve ancora aprire la sessione presunta.
-        if (configure != null && firstSinceLoss && !result.safetyRejected) configuredSinceLoss += configure.deviceId
+        // Nello stesso commit dell'input: un crash prima lascia la perdita aperta, mai il contrario.
+        val completed = (input as? CycleInput.External)?.input == EngineInput.ConfigurationCompleted
+        if (completed && rejectedSinceLoss.isEmpty()) stateLost = false
 
         val receiptKey = ((input as? CycleInput.External)?.input as? EngineInput.Receipt)?.receipt?.idempotencyKey
         finishCycle(audit, receiptKey)
@@ -309,7 +318,7 @@ class OpenNestEngine(
         val truncated = if (discardedAudit == 0L) emptyList() else {
             listOf(audit.copy(inputKind = "Audit.Truncated:$discardedAudit", safety = emptyList(), alarm = emptyList()))
         }
-        val state = PersistedState(PersistedState.CURRENT_SCHEMA_VERSION, safety, alarm, audit.at)
+        val state = PersistedState(PersistedState.CURRENT_SCHEMA_VERSION, safety, alarm, audit.at, stateLost)
         store.commit(StateCommit(state, truncated + unsavedAudit))
         true
     } catch (e: Throwable) {

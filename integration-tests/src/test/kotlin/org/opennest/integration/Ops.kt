@@ -58,6 +58,8 @@ internal sealed interface Op {
     /**
      * Fine brusca del processo e riavvio. [during]: il processo muore mentre il commit di quell'input è in
      * corso (ENG-T02). [early]: i `Configure` del runtime arrivano prima della fine dell'avvio.
+     * [interruptedAfter]: il primo riavvio muore dopo quel numero di `Configure`, prima di
+     * `ConfigurationCompleted` (ENG-T24).
      */
     data class Crash(
         val newBoot: Boolean,
@@ -65,6 +67,7 @@ internal sealed interface Op {
         val unreadable: Boolean = false,
         val during: Op? = null,
         val early: Boolean = false,
+        val interruptedAfter: Int? = null,
     ) : Op
 }
 
@@ -137,6 +140,7 @@ internal class Generator(seed: Long) {
             unreadable = chance(12),
             during = during,
             early = chance(30),
+            interruptedAfter = if (chance(20)) random.nextInt(2) else null,
         )
     }
 

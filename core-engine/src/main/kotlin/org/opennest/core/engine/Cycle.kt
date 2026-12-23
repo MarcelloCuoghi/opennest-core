@@ -118,7 +118,7 @@ private fun safetyInput(input: CycleInput, receivedAt: MonotonicInstant, stateLo
             is AlarmUserAction.ConfirmPhysicalCheck -> SafetyInput.Attestation(action.deviceId, receivedAt)
             is AlarmUserAction.Acknowledge, is AlarmUserAction.SnoozeWarning -> SafetyInput.Tick
         }
-        is EngineInput.Receipt, EngineInput.Tick -> SafetyInput.Tick
+        is EngineInput.Receipt, EngineInput.ConfigurationCompleted, EngineInput.Tick -> SafetyInput.Tick
     }
 }
 
@@ -127,7 +127,7 @@ private fun directAlarmInput(input: EngineInput): AlarmInput? = when (input) {
     is EngineInput.User -> AlarmInput.UserAction(input.action)
     is EngineInput.Receipt -> AlarmInput.DeliveryResult(input.receipt)
     is EngineInput.FromPlatform -> (input.event as? PlatformEvent.ConditionsChanged)?.let { AlarmInput.PlatformChanged(it.conditions) }
-    is EngineInput.FromAdapter, is EngineInput.Configure, EngineInput.Tick -> null
+    is EngineInput.FromAdapter, is EngineInput.Configure, EngineInput.ConfigurationCompleted, EngineInput.Tick -> null
 }
 
 /** La minima delle due, con l'urgenza maggiore (ENG-005). */

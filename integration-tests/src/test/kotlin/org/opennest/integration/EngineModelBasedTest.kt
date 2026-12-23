@@ -64,6 +64,7 @@ class EngineModelBasedTest {
             "motivo:RECOVERY_GAP", "motivo:DEVICE_FAULT", "motivo:FIRMWARE_UNSUPPORTED", "motivo:HARDWARE_ALARM",
             "motivo:PROFILE_RESEARCH_ONLY", "motivo:MONITORING_DISABLED", "motivo:NO_ACTIVE_SESSION",
             "ripristino nello stesso boot", "ripristino con boot nuovo", "stato illeggibile",
+            "crash con perdita di stato aperta",
             "crash durante il commit", "crash con stato non salvato", "crash con consegna in corso",
             "commit falliti", "tick mancati", "prese visione", "rimozioni", "duplicati", "allarmi interrotti da soli",
             "sequenza:OLD", "sequenza:SAME_SEQUENCE_NEW_KEY", "sequenza:NEW_EPOCH", "sequenza:RETIRED_EPOCH",
