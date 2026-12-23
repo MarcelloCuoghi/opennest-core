@@ -27,7 +27,7 @@ Librerie Kotlin/JVM di OpenNest, **senza dipendenze Android**: contratti, valuta
 
 ## Build
 
-Gradle (wrapper incluso, JDK 21): `./gradlew check`. Catalogo versioni in `gradle/libs.versions.toml`, regole comuni nel convention plugin `build-logic/`. `nido-android` consumerà questo repo come composite build (`includeBuild("../opennest-core")`).
+Gradle (wrapper incluso, JDK 21): `./gradlew check`. Catalogo versioni in `gradle/libs.versions.toml`, regole comuni nel convention plugin `build-logic/`. `nido-android` usa questo repo come composite build (`includeBuild("../opennest-core")`).
 
 ## Contribuire
 

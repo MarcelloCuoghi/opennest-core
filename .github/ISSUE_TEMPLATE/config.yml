@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Segnalazione privata (sicurezza o safety)
-    url: https://github.com/MarcelloCuoghi/opennest-core/security/advisories/new
+    url: https://github.com/TherBanana/opennest-core/security/advisories/new
     about: Mancati allarmi, falsi stati "sicuro", vulnerabilità. Non aprire issue pubbliche per questi casi.
