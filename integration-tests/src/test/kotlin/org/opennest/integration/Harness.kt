@@ -36,6 +36,7 @@ import org.opennest.core.engine.EngineSnapshot
 import org.opennest.core.engine.LoadResult
 import org.opennest.core.engine.OpenNestEngine
 import org.opennest.core.engine.PersistedState
+import org.opennest.core.engine.PersistedStateCodec
 import org.opennest.core.engine.StateCommit
 import org.opennest.testfixtures.FixedWallClock
 import org.opennest.testfixtures.InMemoryStateStore
@@ -96,6 +97,7 @@ internal class Harness(private val ops: List<Op>) {
     private var boot = 1
     private var step = -1
     private var hangCommit = false
+    private var commits = 0
 
     /** Stato del modello all'ultimo commit riuscito; [savedUnreadable] finché lo store resta illeggibile. */
     private var savedWorld: World? = null
@@ -201,6 +203,7 @@ internal class Harness(private val ops: List<Op>) {
         scope.cancel()
         coroutines.runCurrent()
         checkEngineError()
+        store.saved?.let(::checkFormat)
         if (observed.commitsFail) observed.count("crash con stato non salvato")
         if (observed.hung.isNotEmpty()) observed.count("crash con consegna in corso")
         if (op.newBoot) {
@@ -388,7 +391,17 @@ internal class Harness(private val ops: List<Op>) {
             oracles.onFailedCommit()
             error("commit fallito (iniettato)")
         }
+        if (commits++ % FORMAT_CHECK_EVERY == 0) checkFormat(change.state)
         oracles.onCommit(change, step)
+    }
+
+    /** Lo stato riletto dal formato salvato è identico, anche nell'ordine (RFC-007 §3). */
+    private fun checkFormat(state: PersistedState) {
+        val bytes = PersistedStateCodec.encode(state)
+        val read = (PersistedStateCodec.decode(bytes) as? PersistedStateCodec.Decoded.Success)?.state
+        oracles.require(read == state && PersistedStateCodec.encode(read).contentEquals(bytes), "FORMATO", step) {
+            "lo stato riletto è diverso da quello salvato"
+        }
     }
 
     // --- Traduzione dei passi in input ---
@@ -522,5 +535,10 @@ internal class Harness(private val ops: List<Op>) {
         )
         if (epoch == slot.epoch) slot.last[signal] = observation
         return observation
+    }
+
+    private companion object {
+        /** La conversione costa più del resto del passo: si controlla a campione, e sempre dopo un crash. */
+        const val FORMAT_CHECK_EVERY = 10
     }
 }
