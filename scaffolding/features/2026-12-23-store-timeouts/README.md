@@ -1,6 +1,6 @@
 # Feature: limiti di tempo dello store
 
-- **Stato:** concluso, da revisionare con la RFC-007 0.3 (`opennest-specs`, branch `feat/rfc-007-store-timeouts`)
+- **Stato:** concluso; da unire dopo la RFC-007 0.3 (`opennest-specs`), approvata il 2026-12-23
 - **Data apertura:** 2026-12-23
 - **Repo / moduli coinvolti:** opennest-core (`core-engine`)
 - **RFC e requisiti:** RFC-007 §4.4, §5; ENG-006, ENG-013, ENG-017; H-24
