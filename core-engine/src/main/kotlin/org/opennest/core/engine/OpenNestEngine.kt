@@ -46,12 +46,13 @@ class OpenNestEngine(
     private val clock: MonotonicClock,
     private val wallClock: WallClock,
     private val scheduler: DeadlineScheduler,
-    private val store: StateStore,
+    store: StateStore,
     private val delivery: AlertDelivery,
     private val safetyPolicy: SafetyPolicy,
     private val alarmPolicy: AlarmPolicyConfig,
     private val auditIdentity: AuditIdentity,
     private val diagnostics: EngineDiagnostics = EngineDiagnostics.NONE,
+    storeTimeouts: StoreTimeouts = StoreTimeouts(),
 ) {
     init {
         require(isAlarmPolicyValid(alarmPolicy)) {
@@ -63,6 +64,8 @@ class OpenNestEngine(
     private val engineScope = scope + job
     private val queue = InputQueue(clock)
     private val effects = EffectRunner(engineScope, delivery, ::submitReceipt)
+    private val storeAccess = StoreAccess(engineScope, store, clock, storeTimeouts, ::report)
+    private val commitRetryMs = storeTimeouts.commitRetryMs
     private val mutableSnapshot = MutableStateFlow(EngineSnapshot.STARTING)
     private val startCalled = AtomicBoolean(false)
     private val started = CompletableDeferred<Unit>()
@@ -78,6 +81,9 @@ class OpenNestEngine(
 
     /** `load()` non è riuscita: i dati salvati potrebbero essere validi e non si sovrascrivono (ENG-014). */
     private var storeProtected = false
+
+    /** Dopo un commit scaduto: senza altri input lo stato resterebbe non salvato. */
+    private var commitRetryTimer: Job? = null
 
     /** Ripiego quando `scheduleAt` lancia. */
     private var fallbackTimer: Job? = null
@@ -227,18 +233,13 @@ class OpenNestEngine(
     }
 
     /**
-     * Uno stato che non si riesce a leggere non vale mai come primo avvio. Se `load()` continua a lanciare si
-     * riparte come con `Unreadable`, ma senza commit per tutto il processo (`persistenceDegraded`): i dati
+     * Uno stato che non si riesce a leggere non vale mai come primo avvio. Se `load()` continua a lanciare o a
+     * scadere si riparte come con `Unreadable`, ma senza commit per tutto il processo (`persistenceDegraded`): i dati
      * salvati potrebbero essere validi e contenere incidenti aperti, da ripristinare al prossimo avvio.
      */
     private suspend fun load(): LoadResult {
         repeat(LOAD_ATTEMPTS) { attempt ->
-            try {
-                return store.load()
-            } catch (e: Throwable) {
-                rethrowIfCancelled(e)
-                report(EngineDiagnostic.LoadFailed(typeName(e)))
-            }
+            storeAccess.load()?.let { return it }
             if (attempt < LOAD_ATTEMPTS - 1) delay(LOAD_RETRY_MS)
         }
         storeProtected = true
@@ -316,17 +317,20 @@ class OpenNestEngine(
         publish(degraded = !saved)
     }
 
-    private suspend fun commit(audit: AuditEnvelope): Boolean = try {
+    private suspend fun commit(audit: AuditEnvelope): Boolean {
         val truncated = if (discardedAudit == 0L) emptyList() else {
             listOf(audit.copy(inputKind = "Audit.Truncated:$discardedAudit", safety = emptyList(), alarm = emptyList()))
         }
         val state = PersistedState(PersistedState.CURRENT_SCHEMA_VERSION, safety, alarm, audit.at, stateLost)
-        store.commit(StateCommit(state, truncated + unsavedAudit))
-        true
-    } catch (e: Throwable) {
-        rethrowIfCancelled(e)
-        report(EngineDiagnostic.CommitFailed(typeName(e)))
-        false
+        val result = storeAccess.commit(StateCommit(state, truncated + unsavedAudit))
+        commitRetryTimer?.cancel()
+        if (result == CommitResult.STALLED) {
+            commitRetryTimer = engineScope.launch {
+                delay(commitRetryMs)
+                submit(EngineInput.Tick)
+            }
+        }
+        return result == CommitResult.SAVED
     }
 
     /**
