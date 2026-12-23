@@ -197,14 +197,18 @@ class IngressConfigureTest {
     }
 
     @Test
-    fun `stateLost creates no session when disabled or not eligible`() {
-        val disabled = IngressHarness()
-        disabled.configure(stateLost = true, enabled = false)
-        assertNull(disabled.device().session)
-        val researchOnly = IngressHarness()
-        val result = assertIs<IngressResult.Accepted>(researchOnly.configure(stateLost = true, firmwareSupported = false))
-        assertNull(researchOnly.device().session)
+    fun `stateLost creates no session when disabled`() {
+        val h = IngressHarness()
+        val result = assertIs<IngressResult.Accepted>(h.configure(stateLost = true, enabled = false))
+        assertNull(h.device().session)
         assertTrue(result.sessionEvents.isEmpty())
+    }
+
+    @Test
+    fun `OBS-T49 stateLost presumes a session also for an enabled device that is not eligible`() {
+        val h = IngressHarness()
+        h.configure(stateLost = true, firmwareSupported = false)
+        assertEquals(SessionOrigin.STATE_LOSS, assertNotNull(h.device().session).origin)
     }
 
     @Test

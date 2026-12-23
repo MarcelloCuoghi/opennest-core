@@ -300,6 +300,20 @@ class EngineRecoveryTest {
         assertFalse(p.saved.stateLost)
     }
 
+    @Test
+    fun `ENG-T10 a critical incident lost on an unsupported firmware alarms again`() = runTest {
+        val host = TestHost(this, unreadable)
+        val p = host.started()
+        p.at(0, Synthetic.configure(DEV, firmwareSupported = false))
+        p.at(0, EngineInput.ConfigurationCompleted)
+        assertEquals(SessionOrigin.STATE_LOSS, p.session?.origin)
+        p.fireAt(10_000)
+        assertEquals(AlarmLevel.CRITICAL, p.incident(RiskFamily.POSSIBLE_SEPARATION).level)
+        p.at(11_000, confirmCheck())
+        assertNull(p.session)
+        assertTrue(p.snapshot.openIncidents.isEmpty())
+    }
+
     // --- ENG-T24, ENG-T25 ---
 
     @Test

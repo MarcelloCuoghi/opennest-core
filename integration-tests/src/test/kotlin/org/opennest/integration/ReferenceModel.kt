@@ -429,7 +429,7 @@ internal class ReferenceModel {
             d = d.copy(session = null, gap = null)
         }
         // Stato perso: sessione presunta (§10.4).
-        if (old == null && world.stateLost && d.enabled && !d.research) {
+        if (old == null && world.stateLost && d.enabled) {
             d = startSession(d, presumed = true).copy(
                 grace = Grace.RECOVERY,
                 gap = Gap(t, t + Limits.RECOVERY_GRACE + Limits.SYNC),

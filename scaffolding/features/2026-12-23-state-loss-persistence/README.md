@@ -1,10 +1,10 @@
 # Feature: perdita di stato persistente (RFC-007 0.2 §5)
 
-- **Stato:** concluso, da revisionare con la RFC-007 0.2 (`opennest-specs`, branch `feat/rfc-007-state-loss`)
+- **Stato:** concluso; da unire dopo la RFC-007 0.2 (`opennest-specs`)
 - **Data apertura:** 2026-12-23
-- **Repo / moduli coinvolti:** opennest-core (`core-engine`, `integration-tests`)
+- **Repo / moduli coinvolti:** opennest-core (`core-engine`, `core-safety`, `integration-tests`)
 - **RFC e requisiti:** RFC-007 §3, §4, §5; ENG-014, ENG-016; H-30
-- **Test di accettazione coperti:** ENG-T14 (precisato), ENG-T24, ENG-T25; rinominati ALM-T64 e ALM-T65
+- **Test di accettazione coperti:** ENG-T14 (precisato), ENG-T24, ENG-T25, OBS-T49 esteso; rinominati ALM-T64 e ALM-T65
 
 ## Obiettivo
 
@@ -31,6 +31,7 @@ Con la RFC-007 0.1, un processo terminato dopo il commit dello stato vuoto e pri
 
 Dopo le correzioni della review: `check` verde e altre 20.000 sequenze (seed da 8000000) senza violazioni. Il generatore non produce `Configure` rifiutati per profilo o policy: quel caso è coperto solo da `EngineRecoveryTest`.
 
-## Questione aperta per il curatore
+## Decisioni del curatore (2026-12-23)
 
-Dispositivo abilitato ma `RESEARCH_ONLY` (per esempio firmware non più supportato) con una sessione aperta: se lo stato va perso, riparte **senza** sessione presunta e l'eventuale incidente critico è dimenticato. I testi divergono: OBS-018, RFC-003 §8.2 e VAL-39 dicono «ogni dispositivo abilitato»; RFC-003 §10.4 e RFC-007 §5 dicono «abilitato e idoneo». Il codice segue §10.4. Comportamento precedente a questa modifica.
+- Sessione presunta per **ogni** dispositivo abilitato, anche `RESEARCH_ONLY`: prima un incidente critico su un firmware non più supportato poteva essere dimenticato. I testi delle RFC divergevano; ora valgono OBS-018 e VAL-39. Prezzo accettato: più falsi allarmi, e per quella classe la sessione si chiude solo con attestazione, disattivazione o rimozione, finché la classe non torna idonea.
+- RFC-007 0.2 e RFC-004 0.3 approvate.
