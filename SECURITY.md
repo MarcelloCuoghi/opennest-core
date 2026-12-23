@@ -10,7 +10,7 @@ Non aprire una issue pubblica per:
 
 ## Come segnalare
 
-Usa la segnalazione privata di GitHub: **Security → Report a vulnerability** ([link diretto](https://github.com/MarcelloCuoghi/opennest-core/security/advisories/new)).
+Usa la segnalazione privata di GitHub: **Security → Report a vulnerability** ([link diretto](https://github.com/TherBanana/opennest-core/security/advisories/new)).
 
 Includi, se possibile: versione o commit, passi per riprodurre, dispositivo/firmware/telefono, impatto atteso. Non allegare dati personali.
 
@@ -22,4 +22,4 @@ Il progetto è mantenuto da volontari: non ci sono tempi di risposta garantiti, 
 
 Solo l'ultima versione `0.x`.
 
-**Progetto sperimentale: non usarlo come protezione antiabbandono, né da solo né in aggiunta al dispositivo del produttore, e mai con un bambino a bordo** ([RFC-006 §6](https://github.com/MarcelloCuoghi/opennest-specs/blob/master/docs/rfcs/RFC-006-validation-compliance.md)). Le prove si fanno solo con carichi rappresentativi e mai su un dispositivo usato come protezione reale: con Nido connessa, il sistema del produttore può non dare l'allarme (H-13).
+**Progetto sperimentale: non usarlo come protezione antiabbandono, né da solo né in aggiunta al dispositivo del produttore, e mai con un bambino a bordo** ([RFC-006 §6](https://github.com/TherBanana/opennest-specs/blob/master/docs/rfcs/RFC-006-validation-compliance.md)). Le prove si fanno solo con carichi rappresentativi e mai su un dispositivo usato come protezione reale: con Nido connessa, il sistema del produttore può non dare l'allarme (H-13).

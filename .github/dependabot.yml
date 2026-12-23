@@ -15,12 +15,11 @@ updates:
       prefix: build
       include: scope
     labels: ["dependencies"]
-  # Da attivare quando esiste il build Gradle:
-  # - package-ecosystem: gradle
-  #   directory: /
-  #   schedule:
-  #     interval: weekly
-  #   commit-message:
-  #     prefix: build
-  #     include: scope
-  #   labels: ["dependencies"]
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    labels: ["dependencies"]
