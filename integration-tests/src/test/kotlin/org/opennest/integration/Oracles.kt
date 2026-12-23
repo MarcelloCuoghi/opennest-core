@@ -64,6 +64,9 @@ internal class Oracles(private val model: ReferenceModel, private val observed: 
         require(snapshot.assessments.keys.map { it.value }.toSet() == model.world.devices.keys, "DISPOSITIVI", step) {
             "engine ${snapshot.assessments.keys}, attesi ${model.world.devices.keys}"
         }
+        require(snapshot.stateLost == model.world.stateLost, "STATO_PERSO", step) {
+            "stateLost = ${snapshot.stateLost}, atteso ${model.world.stateLost}"
+        }
         model.world.devices.values.forEach { device(it, step) }
         criticalIncidents(step)
         if (afterInput) transitions(step)

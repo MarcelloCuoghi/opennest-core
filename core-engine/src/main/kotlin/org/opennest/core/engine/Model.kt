@@ -29,6 +29,12 @@ sealed interface EngineInput {
         val riskReviewConfirmed: Boolean,
     ) : EngineInput
 
+    /**
+     * Il runtime ha inviato il `Configure` di tutti i dispositivi associati. Chiude una perdita di stato (§5):
+     * senza questo input la perdita resta dichiarata anche dopo un riavvio.
+     */
+    data object ConfigurationCompleted : EngineInput
+
     data class User(val action: AlarmUserAction) : EngineInput
 
     data object Tick : EngineInput
@@ -50,7 +56,7 @@ data class EngineSnapshot(
     /** Non `RESOLVED`, per livello decrescente e poi `IncidentId`. */
     val openIncidents: List<AlarmIncident>,
     val persistenceDegraded: Boolean,
-    /** Lo stato salvato era illeggibile all'avvio di questo processo. */
+    /** Lo stato salvato è andato perso e la riconfigurazione dei dispositivi non è ancora conclusa (§5). */
     val stateLost: Boolean,
     val lastCommitAt: MonotonicInstant?,
 ) {
@@ -92,6 +98,7 @@ internal fun kindOf(input: EngineInput): String = when (input) {
         is PlatformEvent.MotionChanged -> "Platform.MotionChanged"
     }
     is EngineInput.Configure -> "Configure"
+    EngineInput.ConfigurationCompleted -> "ConfigurationCompleted"
     is EngineInput.User -> when (input.action) {
         is AlarmUserAction.Acknowledge -> "User.Acknowledge"
         is AlarmUserAction.ConfirmPhysicalCheck -> "User.ConfirmPhysicalCheck"

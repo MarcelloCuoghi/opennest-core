@@ -117,6 +117,8 @@ internal data class World(
     val motionSince: Long? = null,
     val motionConfirmedAt: Long? = null,
     val travelSince: Long? = null,
+    /** Perdita di stato non ancora chiusa da `ConfigurationCompleted` (RFC-007 §5). */
+    val stateLost: Boolean = false,
 )
 
 internal data class Verdict(val status: SafetyStatus, val reason: ReasonCode)
@@ -139,10 +141,6 @@ internal class ReferenceModel {
     var events = StepEvents()
         private set
 
-    /** Perdita di stato in questo processo, e dispositivi il cui primo `Configure` è già stato accettato. */
-    private var stateLost = false
-    private var configuredSinceLoss = emptySet<String>()
-
     fun beginStep() {
         events = StepEvents()
     }
@@ -150,15 +148,11 @@ internal class ReferenceModel {
     // --- Avvio del processo ---
 
     fun startUnreadable() {
-        world = World()
-        stateLost = true
-        configuredSinceLoss = emptySet()
+        world = World(stateLost = true)
     }
 
     /** RFC-003 §10.2–10.3 e RFC-004 §10, sullo stato [saved]; `null` = store vuoto. */
     fun startFrom(saved: World?, t: Long, sameBoot: Boolean) {
-        stateLost = false
-        configuredSinceLoss = emptySet()
         if (saved == null) {
             world = World()
             return
@@ -235,6 +229,7 @@ internal class ReferenceModel {
             }
             is EngineInput.Configure -> configure(input, t)
             is EngineInput.User -> (input.action as? AlarmUserAction.ConfirmPhysicalCheck)?.let { attest(it, t) }
+            EngineInput.ConfigurationCompleted -> world = world.copy(stateLost = false)
             is EngineInput.Receipt, EngineInput.Tick -> Unit
         }
         settle(t)
@@ -423,8 +418,6 @@ internal class ReferenceModel {
             return
         }
         if (id in world.retired) return
-        val firstSinceLoss = stateLost && id !in configuredSinceLoss
-        if (stateLost) configuredSinceLoss = configuredSinceLoss + id
         val kind = if (profile.primarySignal == PhysicalSignal.SEAT_OCCUPANCY) Kind.PAD else Kind.CLIP
         var d = (old ?: Dev(id, kind, "", enabled = true, firmware = true, lostSince = t, graceFrom = t)).copy(
             profile = profile.profileId.value,
@@ -436,7 +429,7 @@ internal class ReferenceModel {
             d = d.copy(session = null, gap = null)
         }
         // Stato perso: sessione presunta (§10.4).
-        if (old == null && firstSinceLoss && d.enabled && !d.research) {
+        if (old == null && world.stateLost && d.enabled) {
             d = startSession(d, presumed = true).copy(
                 grace = Grace.RECOVERY,
                 gap = Gap(t, t + Limits.RECOVERY_GRACE + Limits.SYNC),

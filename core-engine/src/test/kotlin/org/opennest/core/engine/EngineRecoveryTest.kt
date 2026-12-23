@@ -229,6 +229,8 @@ class EngineRecoveryTest {
         // I dati non letti potrebbero essere validi: nessun commit li sovrascrive, e lo snapshot lo dichiara.
         p.at(0, Synthetic.configure(DEV))
         assertTrue(p.snapshot.persistenceDegraded)
+        p.at(0, EngineInput.ConfigurationCompleted)
+        assertTrue(p.snapshot.stateLost, "nulla è stato salvato: la perdita non si chiude")
         assertTrue(host.memory.commits.isEmpty())
         assertEquals(SessionOrigin.STATE_LOSS, p.snapshot.sessions.getValue(DEV).origin)
         assertTrue(ReasonCode.STATE_LOST in p.snapshot.assessments.getValue(DEV).reasons)
@@ -289,6 +291,101 @@ class EngineRecoveryTest {
         p.at(0, Synthetic.configure(DEV, profile = Synthetic.padProfile.copy(profileId = ProfileId("no-policy/1"))))
         assertEquals(RejectReason.POLICY_MISSING, host.memory.audit.last().safety.first { it.rejected != null }.rejected)
         assertTrue(p.saved.safety.devices.isEmpty())
+        // Finché manca quel dispositivo la riconfigurazione non è conclusa.
+        p.at(50, EngineInput.ConfigurationCompleted)
+        assertTrue(p.saved.stateLost)
+        p.at(100, Synthetic.configure(DEV))
+        assertEquals(SessionOrigin.STATE_LOSS, p.session?.origin)
+        p.at(150, EngineInput.ConfigurationCompleted)
+        assertFalse(p.saved.stateLost)
+    }
+
+    @Test
+    fun `ENG-T10 a critical incident lost on an unsupported firmware alarms again`() = runTest {
+        val host = TestHost(this, unreadable)
+        val p = host.started()
+        p.at(0, Synthetic.configure(DEV, firmwareSupported = false))
+        p.at(0, EngineInput.ConfigurationCompleted)
+        assertEquals(SessionOrigin.STATE_LOSS, p.session?.origin)
+        p.fireAt(10_000)
+        assertEquals(AlarmLevel.CRITICAL, p.incident(RiskFamily.POSSIBLE_SEPARATION).level)
+        p.at(11_000, confirmCheck())
+        assertNull(p.session)
+        assertTrue(p.snapshot.openIncidents.isEmpty())
+    }
+
+    // --- ENG-T24, ENG-T25 ---
+
+    @Test
+    fun `ENG-T24 a crash before the first Configure does not forget the loss`() = runTest {
+        val host = TestHost(this, unreadable)
+        host.started().kill()
+        val p = host.started()
+        assertTrue(p.snapshot.stateLost)
+        p.at(0, Synthetic.configure(DEV))
+        assertEquals(SessionOrigin.STATE_LOSS, p.session?.origin)
+        p.fireAt(10_000)
+        assertEquals(AlarmLevel.CRITICAL, p.incident(RiskFamily.POSSIBLE_SEPARATION).level)
+    }
+
+    @Test
+    fun `ENG-T24 a crash with the first commit failed does not forget the loss`() = runTest {
+        val host = TestHost(this, unreadable)
+        host.memory.beforeCommit = { error("commit fallito (iniettato)") }
+        val first = host.started()
+        assertTrue(EngineDiagnostic.StateUnreadable(99, "quarantine-1") in first.diagnostics)
+        first.kill()
+        host.memory.beforeCommit = {}
+
+        val p = host.started()
+        p.at(0, Synthetic.configure(DEV))
+        assertEquals(SessionOrigin.STATE_LOSS, p.session?.origin)
+    }
+
+    @Test
+    fun `ENG-T24 a crash between two Configure keeps the loss for the missing device only`() = runTest {
+        val host = TestHost(this, unreadable)
+        val first = host.started()
+        first.at(0, Synthetic.configure(DEV))
+        first.at(100, confirmCheck())
+        first.kill()
+
+        val p = host.started()
+        p.at(200, Synthetic.configure(DEV))
+        assertNull(p.session, "la sessione già chiusa non si riapre")
+        p.at(200, Synthetic.configure(DEV2))
+        assertEquals(SessionOrigin.STATE_LOSS, p.saved.safety.devices.getValue(DEV2).session?.origin)
+    }
+
+    @Test
+    fun `ENG-T25 ConfigurationCompleted ends the loss and a device added later presumes no session`() = runTest {
+        val host = TestHost(this, unreadable)
+        val first = host.started()
+        first.at(0, Synthetic.configure(DEV))
+        val session = assertNotNull(first.session)
+        first.at(0, EngineInput.ConfigurationCompleted)
+        assertFalse(first.snapshot.stateLost)
+        assertEquals(session, first.session, "la sessione presunta resta aperta")
+        first.kill()
+
+        val p = host.started()
+        assertFalse(p.snapshot.stateLost)
+        p.at(100, Synthetic.configure(DEV2))
+        assertNull(p.saved.safety.devices.getValue(DEV2).session)
+    }
+
+    @Test
+    fun `ENG-T25 a crash with ConfigurationCompleted not saved keeps the loss`() = runTest {
+        val host = TestHost(this, unreadable)
+        val first = host.started()
+        host.memory.beforeCommit = { error("commit fallito (iniettato)") }
+        first.at(0, EngineInput.ConfigurationCompleted)
+        assertTrue(first.snapshot.persistenceDegraded)
+        first.kill()
+        host.memory.beforeCommit = {}
+
+        val p = host.started()
+        assertTrue(p.snapshot.stateLost)
         p.at(100, Synthetic.configure(DEV))
         assertEquals(SessionOrigin.STATE_LOSS, p.session?.origin)
     }

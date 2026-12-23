@@ -227,8 +227,18 @@ internal class Harness(private val ops: List<Op>) {
         val configures = slots.mapIndexedNotNull { i, slot ->
             slot.setup?.let { toInput(Op.Configure(i, it, confirmed = false)) as EngineInput.Configure }
         }
-        startProcess(early = if (op.early) configures else emptyList())
-        if (!op.early) configures.forEach { submit(it, null) }
+        op.interruptedAfter?.let { count ->
+            startProcess(early = emptyList())
+            configures.take(count).forEach { submit(it, null) }
+            if (model.world.stateLost) observed.count("crash con perdita di stato aperta")
+            scope.cancel()
+            coroutines.runCurrent()
+            checkEngineError()
+            clock.advance(100)
+        }
+        val inputs = configures + EngineInput.ConfigurationCompleted
+        startProcess(early = if (op.early) inputs else emptyList())
+        if (!op.early) inputs.forEach { submit(it, null) }
     }
 
     /** Porta l'engine a riposo, allinea il modello salvato e verifica. */

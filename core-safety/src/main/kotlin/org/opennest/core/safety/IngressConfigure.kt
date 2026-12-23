@@ -6,7 +6,6 @@ import org.opennest.core.api.DeviceId
 import org.opennest.core.api.DeviceProfile
 import org.opennest.core.api.LinkState
 import org.opennest.core.api.LoadState
-import org.opennest.core.api.MonitoringClass
 import org.opennest.core.api.MonotonicInstant
 import org.opennest.core.api.PhysicalSignal
 import org.opennest.core.api.ReasonCode
@@ -165,7 +164,8 @@ private fun newDevice(
         assessment = null,
     )
     var events = emptyList<SessionEvent>()
-    if (stateLost && config.monitoringEnabled && config.monitoringClass != MonitoringClass.RESEARCH_ONLY) {
+    if (stateLost && config.monitoringEnabled) {
+        // Anche `RESEARCH_ONLY`: la classe può essere cambiata a sessione aperta, e la sessione persa valeva ancora (INV-008).
         // Sessione presunta (§10.4): non si trasforma una corruzione dei dati in uno stato rassicurante (OBS-018).
         val sessionId = SessionId("${id.value}:s${device.nextSessionNumber}")
         val profilePolicy = policy.byProfile[config.profile.profileId]
