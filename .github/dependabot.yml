@@ -19,6 +19,13 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Dipendono l'uno dall'altro. Prima si aggiorna nido-android, poi questo repo: un Kotlin più vecchio
+    # non legge i moduli compilati con quello nuovo.
+    groups:
+      toolchain:
+        patterns:
+          - "gradle-wrapper"
+          - "org.jetbrains.kotlin*"
     commit-message:
       prefix: build
       include: scope

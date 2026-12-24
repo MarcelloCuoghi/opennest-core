@@ -425,7 +425,7 @@ internal class ReferenceModel {
             firmware = c.firmwareSupported,
         )
         if (!d.enabled && d.session != null) {
-            events.ended[d.session!!.id] = ReasonCode.MONITORING_DISABLED
+            events.ended[d.session.id] = ReasonCode.MONITORING_DISABLED
             d = d.copy(session = null, gap = null)
         }
         // Stato perso: sessione presunta (§10.4).
@@ -584,7 +584,7 @@ internal class ReferenceModel {
         val p = d.primary
         d.session?.let { s ->
             val ends = p?.tri == Tri.END && canReduceRisk(d, d.primarySignal, t)
-            val since = if (ends) s.endSince ?: p!!.at else null
+            val since = if (ends) s.endSince ?: p.at else null
             if (since != null && t - since >= Limits.END_CONFIRM) {
                 events.ended[s.id] =
                     if (d.kind == Kind.PAD) ReasonCode.SESSION_ENDED_EMPTY else ReasonCode.SESSION_ENDED_RESTRAINT_OPEN
@@ -596,7 +596,7 @@ internal class ReferenceModel {
                     else -> {
                         val expired = p != null && onCurrentConnection(d, p) && d.primarySignal !in d.faults &&
                             p.tri != Tri.UNKNOWN
-                        val from = if (expired) p!!.at + Limits.MAX_AGE else t
+                        val from = if (expired) p.at + Limits.MAX_AGE else t
                         Gap(from, from + Limits.LINK_GRACE + Limits.SYNC)
                     }
                 }

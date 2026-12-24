@@ -54,7 +54,7 @@ internal fun nextEvaluation(state: SafetyState, now: MonotonicInstant, policy: S
                 add(device.primaryGap?.transientUntil, true)
             }
             // 6. conferma della fine sessione
-            val endCandidate = device.session?.endCandidate
+            val endCandidate = device.session.endCandidate
             if (endCandidate != null && profilePolicy != null) {
                 add(endCandidate.since.plusMs(profilePolicy.sessionEndConfirmMs), true)
             }
