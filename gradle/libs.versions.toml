@@ -3,7 +3,7 @@
 kotlin = "2.5.0"
 coroutines = "1.11.0"
 serialization = "1.13.0"
-junit = "5.11.3"
+junit = "6.1.3"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
