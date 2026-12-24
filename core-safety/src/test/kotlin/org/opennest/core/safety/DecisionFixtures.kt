@@ -98,7 +98,7 @@ internal fun decisionProfile(
         hardwareRevisions = null,
         firmwareVersions = if (firmwareKnown) setOf("1") else null,
         transports = setOf(Transport.SIMULATED),
-        transportRequirements = TransportRequirements(null, AddressRotation.NONE, null, null, false),
+        transportRequirements = TransportRequirements(null, AddressRotation.NONE, null, null, false, null),
         primarySignal = primary,
         capabilities = mapOf(
             primary to decisionCapability(mode, seatOrdering, connectSampleFresh),

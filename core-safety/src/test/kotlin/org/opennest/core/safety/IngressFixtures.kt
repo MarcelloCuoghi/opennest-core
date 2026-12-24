@@ -76,6 +76,7 @@ internal fun ingressProfile(
         advertisesWhenIdle = null,
         maxConcurrentCentrals = null,
         requiresContinuousConnection = true,
+        livenessProbe = null,
     ),
     primarySignal = primary,
     capabilities = mapOf(

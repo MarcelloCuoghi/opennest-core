@@ -32,6 +32,7 @@ class MonitoringClassTest {
             advertisesWhenIdle = null,
             maxConcurrentCentrals = null,
             requiresContinuousConnection = false,
+            livenessProbe = null,
         ),
         primarySignal = primary,
         capabilities = primary?.let { mapOf(it to CapabilityDescriptor(access, semantics)) } ?: emptyMap(),

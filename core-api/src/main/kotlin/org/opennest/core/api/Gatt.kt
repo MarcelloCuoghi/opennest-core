@@ -28,7 +28,7 @@ interface GattLink {
     fun notifications(ref: CharacteristicRef): Flow<ByteArray>
 }
 
-@ExperimentalGattApi
+/** Stabile, a differenza degli altri tipi GATT: fa parte del profilo e dello stato salvato. */
 data class CharacteristicRef(val serviceUuid: String, val characteristicUuid: String)
 
 @ExperimentalGattApi
