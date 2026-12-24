@@ -53,6 +53,7 @@ object Synthetic {
             advertisesWhenIdle = null,
             maxConcurrentCentrals = null,
             requiresContinuousConnection = true,
+            livenessProbe = null,
         ),
         primarySignal = PhysicalSignal.SEAT_OCCUPANCY,
         capabilities = mapOf(

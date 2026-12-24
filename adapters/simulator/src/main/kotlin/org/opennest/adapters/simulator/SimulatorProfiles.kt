@@ -78,6 +78,7 @@ object SimulatorProfiles {
                 advertisesWhenIdle = true,
                 maxConcurrentCentrals = 1,
                 requiresContinuousConnection = true,
+                livenessProbe = null, // nessun GATT da provare
             ),
             primarySignal = primary,
             capabilities = mapOf(

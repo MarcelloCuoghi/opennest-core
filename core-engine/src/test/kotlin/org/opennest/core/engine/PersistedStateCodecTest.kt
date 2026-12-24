@@ -32,7 +32,7 @@ class PersistedStateCodecTest {
     private fun failure(bytes: ByteArray) = assertIs<PersistedStateCodec.Decoded.Failure>(PersistedStateCodec.decode(bytes))
 
     /** Intestazione corretta su un contenuto qualsiasi: il CRC non deve nascondere i controlli successivi. */
-    private fun sealed(json: String, version: Int = 1): ByteArray {
+    private fun sealed(json: String, version: Int = PersistedState.CURRENT_SCHEMA_VERSION): ByteArray {
         val crc = CRC32().apply { update("$version\n$json".toByteArray()) }.value.toString(16).padStart(8, '0')
         return "opennest-state $version $crc\n$json".toByteArray()
     }
@@ -47,15 +47,46 @@ class PersistedStateCodecTest {
 
     @Test
     fun `the empty state survives the round trip`() {
-        val empty = PersistedState(1, SafetyState.EMPTY, AlarmState.EMPTY, lastCommitAt = null, stateLost = false)
+        val empty = PersistedState(PersistedState.CURRENT_SCHEMA_VERSION, SafetyState.EMPTY, AlarmState.EMPTY, lastCommitAt = null, stateLost = false)
         assertEquals(empty, decoded(PersistedStateCodec.encode(empty)))
     }
 
-    /** Se fallisce, il formato è cambiato: serve una nuova versione dello schema, non un nuovo file per la 1. */
+    private fun reference(version: Int): ByteArray =
+        assertNotNull(javaClass.getResourceAsStream("/persisted-state-v$version.txt")).use { it.readBytes() }
+
+    /** Uno stato salvato da una versione precedente dell'app deve restare leggibile: contiene incidenti aperti. */
     @Test
-    fun `version 1 matches the reference file`() {
-        val stream = assertNotNull(javaClass.getResourceAsStream("/persisted-state-v1.txt"))
-        val reference = stream.use { it.readBytes() }
+    fun `version 1 is still readable and is written again as the current one`() {
+        val device = sample.safety.devices.values.single()
+        val profile = assertNotNull(device.config.profile)
+        val expected = sample.copy(
+            safety = sample.safety.copy(
+                devices = mapOf(
+                    device.deviceId to device.copy(
+                        config = device.config.copy(
+                            profile = profile.copy(transportRequirements = profile.transportRequirements.copy(livenessProbe = null)),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val migrated = decoded(reference(1))
+        assertEquals(expected, migrated)
+        assertEquals(expected, decoded(PersistedStateCodec.encode(migrated)))
+    }
+
+    /** Ogni versione è severa: un campo nuovo in un file vecchio, o assente in uno nuovo, è una corruzione. */
+    @Test
+    fun `a field of another version is not accepted`() {
+        val old = String(reference(1), Charsets.US_ASCII).substringAfter('\n')
+        failure(sealed(old, version = 2))
+        failure(sealed(body, version = 1))
+    }
+
+    /** Se fallisce, il formato è cambiato: serve una nuova versione dello schema, non un nuovo file per la stessa. */
+    @Test
+    fun `the current version matches the reference file`() {
+        val reference = reference(PersistedState.CURRENT_SCHEMA_VERSION)
         assertEquals(String(reference, Charsets.US_ASCII), text)
         assertEquals(sample, decoded(reference))
     }
@@ -108,8 +139,8 @@ class PersistedStateCodecTest {
 
     @Test
     fun `ENG-T10 a newer version is unreadable and reports its number`() {
-        assertEquals(2, failure(sealed("{}", version = 2)).schemaVersion)
-        assertFailsWith<IllegalArgumentException> { PersistedStateCodec.encode(sample.copy(schemaVersion = 2)) }
+        assertEquals(3, failure(sealed("{}", version = 3)).schemaVersion)
+        assertFailsWith<IllegalArgumentException> { PersistedStateCodec.encode(sample.copy(schemaVersion = 1)) }
     }
 
     @Test
@@ -127,7 +158,7 @@ class PersistedStateCodecTest {
         )
         edits.forEach { (case, json) ->
             assertTrue(json != body, case)
-            assertEquals(1, failure(sealed(json)).schemaVersion, case)
+            assertEquals(PersistedState.CURRENT_SCHEMA_VERSION, failure(sealed(json)).schemaVersion, case)
         }
         assertEquals(sample, decoded(sealed(body)), "il controllo parte da un contenuto valido")
     }

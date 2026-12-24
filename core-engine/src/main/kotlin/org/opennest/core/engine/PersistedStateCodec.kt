@@ -13,6 +13,7 @@ import org.opennest.core.api.AdapterId
 import org.opennest.core.api.AlarmIntent
 import org.opennest.core.api.BootSessionId
 import org.opennest.core.api.CapabilityDescriptor
+import org.opennest.core.api.CharacteristicRef
 import org.opennest.core.api.DeliveryReceipt
 import org.opennest.core.api.DeviceId
 import org.opennest.core.api.DeviceObservation
@@ -79,10 +80,10 @@ object PersistedStateCodec {
             val header = text.substringBefore('\n', missingDelimiterValue = "").split(' ')
             if (header.size != 3 || header[0] != MAGIC) return Decoded.Failure(null, "intestazione non valida")
             version = header[1].toIntOrNull() ?: return Decoded.Failure(null, "intestazione non valida")
-            if (version != PersistedState.CURRENT_SCHEMA_VERSION) return Decoded.Failure(version, "versione non supportata")
+            if (version !in FIRST_VERSION..PersistedState.CURRENT_SCHEMA_VERSION) return Decoded.Failure(version, "versione non supportata")
             val body = text.substringAfter('\n')
             if (header[2] != checksum(version, body)) return Decoded.Failure(version, "checksum errato")
-            Decoded.Success(readState(Node(Json.parseToJsonElement(body), "stato"), version))
+            Decoded.Success(readState(Node(Json.parseToJsonElement(body), "stato", version)))
         } catch (e: InvalidStateException) {
             Decoded.Failure(version, e.message.orEmpty())
         } catch (e: Exception) {
@@ -92,6 +93,7 @@ object PersistedStateCodec {
     }
 
     private const val MAGIC = "opennest-state"
+    private const val FIRST_VERSION = 1
 
     private fun checksum(version: Int, body: String): String {
         val crc = CRC32()
@@ -114,9 +116,10 @@ private fun writeState(s: PersistedState) = obj(
     "stateLost" to bool(s.stateLost),
 )
 
-private fun readState(n: Node, version: Int) = n.fields {
+/** In memoria lo stato è sempre alla versione corrente: il commit successivo lo riscrive così. */
+private fun readState(n: Node) = n.fields {
     PersistedState(
-        schemaVersion = version,
+        schemaVersion = PersistedState.CURRENT_SCHEMA_VERSION,
         safety = readSafety(get("safety")),
         alarm = readAlarm(get("alarm")),
         lastCommitAt = get("lastCommitAt").orNull(::readInstant),
@@ -381,6 +384,7 @@ private fun writeProfile(p: DeviceProfile) = obj(
             "advertisesWhenIdle" to bool(it.advertisesWhenIdle),
             "maxConcurrentCentrals" to num(it.maxConcurrentCentrals),
             "requiresContinuousConnection" to bool(it.requiresContinuousConnection),
+            "livenessProbe" to it.livenessProbe.orNull(::writeCharacteristic),
         )
     },
     "primarySignal" to name(p.primarySignal),
@@ -409,6 +413,7 @@ private fun readProfile(n: Node) = n.fields {
                 advertisesWhenIdle = get("advertisesWhenIdle").orNull(Node::boolean),
                 maxConcurrentCentrals = get("maxConcurrentCentrals").orNull(Node::int),
                 requiresContinuousConnection = get("requiresContinuousConnection").boolean(),
+                livenessProbe = since(2, "livenessProbe", ::readCharacteristic),
             )
         },
         primarySignal = get("primarySignal").orNull { it.enum() },
@@ -420,6 +425,12 @@ private fun readProfile(n: Node) = n.fields {
         limitations = get("limitations").set(Node::string),
     )
 }
+
+private fun writeCharacteristic(c: CharacteristicRef) =
+    obj("serviceUuid" to str(c.serviceUuid), "characteristicUuid" to str(c.characteristicUuid))
+
+private fun readCharacteristic(n: Node) =
+    n.fields { CharacteristicRef(get("serviceUuid").string(), get("characteristicUuid").string()) }
 
 private fun writeCapability(c: CapabilityDescriptor) = obj(
     "access" to name(c.access),

@@ -65,6 +65,11 @@ data class TransportRequirements(
     /** Coesistenza con l'app originale. `null` = non verificato. */
     val maxConcurrentCentrals: Int?,
     val requiresContinuousConnection: Boolean,
+    /**
+     * Caratteristica da leggere per provare che la periferica risponde (RFC-005, AND-017); la lettura non ne cambia lo
+     * stato. `null` = non verificata: un profilo `ON_CHANGE` senza una prova documentata non supera il G0 (RFC-002 §4).
+     */
+    val livenessProbe: CharacteristicRef?,
 )
 
 enum class AddressRotation { NONE, RESOLVABLE, NON_RESOLVABLE, UNKNOWN }

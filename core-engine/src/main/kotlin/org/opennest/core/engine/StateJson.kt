@@ -36,7 +36,8 @@ internal fun <K, V> Map<K, V>.dict(key: (K) -> String, write: (V) -> JsonElement
 }
 
 /** Valore JSON con la sua posizione. */
-internal class Node(private val json: JsonElement, private val path: String) {
+/** [version]: versione dello schema da cui si legge, uguale per tutto il documento. */
+internal class Node(private val json: JsonElement, private val path: String, private val version: Int) {
     fun fail(expected: String): Nothing = throw InvalidStateException("$path: atteso $expected")
 
     fun <T : Any> orNull(read: (Node) -> T): T? = if (json is JsonNull) null else read(this)
@@ -65,7 +66,7 @@ internal class Node(private val json: JsonElement, private val path: String) {
     }
 
     fun <T> list(read: (Node) -> T): List<T> =
-        (json as? JsonArray ?: fail("elenco")).mapIndexed { i, item -> read(Node(item, "$path[$i]")) }
+        (json as? JsonArray ?: fail("elenco")).mapIndexed { i, item -> read(Node(item, "$path[$i]", version)) }
 
     fun <T> set(read: (Node) -> T): Set<T> {
         val items = list(read)
@@ -76,7 +77,7 @@ internal class Node(private val json: JsonElement, private val path: String) {
     fun <K, V> map(key: (Node) -> K, read: (Node) -> V): Map<K, V> {
         val result = LinkedHashMap<K, V>()
         (json as? JsonObject ?: fail("oggetto")).entries.forEachIndexed { i, (k, v) ->
-            result[key(Node(JsonPrimitive(k), "$path{$i}"))] = read(Node(v, "$path{$i}"))
+            result[key(Node(JsonPrimitive(k), "$path{$i}", version))] = read(Node(v, "$path{$i}", version))
         }
         return result
     }
@@ -84,18 +85,21 @@ internal class Node(private val json: JsonElement, private val path: String) {
     /** Tutti i campi letti da [read] devono esserci, e nessun altro. */
     fun <T> fields(read: Fields.() -> T): T {
         val source = json as? JsonObject ?: fail("oggetto")
-        val fields = Fields(source, path)
+        val fields = Fields(source, path, version)
         val value = fields.read()
         if (source.keys != fields.taken) fail("solo i campi previsti")
         return value
     }
 
-    class Fields(private val source: JsonObject, private val path: String) {
+    class Fields(private val source: JsonObject, private val path: String, private val version: Int) {
         val taken = mutableSetOf<String>()
 
         operator fun get(name: String): Node {
             taken += name
-            return Node(source[name] ?: throw InvalidStateException("$path.$name: campo mancante"), "$path.$name")
+            return Node(source[name] ?: throw InvalidStateException("$path.$name: campo mancante"), "$path.$name", version)
         }
+
+        /** Campo introdotto nella versione [since]: prima non c'era e vale `null`; da allora è obbligatorio come gli altri. */
+        fun <T : Any> since(since: Int, name: String, read: (Node) -> T): T? = if (version < since) null else get(name).orNull(read)
     }
 }

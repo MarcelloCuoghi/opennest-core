@@ -18,6 +18,7 @@ import org.opennest.core.api.AlertIntensity
 import org.opennest.core.api.BootSessionId
 import org.opennest.core.api.CapabilityAccess
 import org.opennest.core.api.CapabilityDescriptor
+import org.opennest.core.api.CharacteristicRef
 import org.opennest.core.api.ClosureState
 import org.opennest.core.api.DeliveryChannel
 import org.opennest.core.api.DeliveryReceipt
@@ -93,7 +94,9 @@ internal object PersistedStateSample {
         hardwareRevisions = linkedSetOf("b", "a"),
         firmwareVersions = setOf("1.0"),
         transports = linkedSetOf(Transport.SIMULATED, Transport.BLE_GATT),
-        transportRequirements = TransportRequirements(true, AddressRotation.RESOLVABLE, false, 2, true),
+        transportRequirements = TransportRequirements(
+            true, AddressRotation.RESOLVABLE, false, 2, true, CharacteristicRef("180f", "2a19"),
+        ),
         primarySignal = PhysicalSignal.SEAT_OCCUPANCY,
         capabilities = linkedMapOf(
             PhysicalSignal.SEAT_OCCUPANCY to CapabilityDescriptor(

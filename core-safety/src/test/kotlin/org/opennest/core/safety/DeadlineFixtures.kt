@@ -101,7 +101,7 @@ internal fun deadlineProfile(
         hardwareRevisions = null,
         firmwareVersions = setOf("sim-1"),
         transports = setOf(Transport.SIMULATED),
-        transportRequirements = TransportRequirements(null, AddressRotation.NONE, null, null, false),
+        transportRequirements = TransportRequirements(null, AddressRotation.NONE, null, null, false, null),
         primarySignal = primary,
         capabilities = capabilities,
         temperatureRangeCelsius = null,
