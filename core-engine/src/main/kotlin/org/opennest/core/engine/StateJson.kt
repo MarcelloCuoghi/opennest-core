@@ -35,8 +35,10 @@ internal fun <K, V> Map<K, V>.dict(key: (K) -> String, write: (V) -> JsonElement
     return JsonObject(fields)
 }
 
-/** Valore JSON con la sua posizione. */
-/** [version]: versione dello schema da cui si legge, uguale per tutto il documento. */
+/**
+ * Valore JSON con la sua posizione.
+ * [version]: versione dello schema da cui si legge, uguale per tutto il documento.
+ */
 internal class Node(private val json: JsonElement, private val path: String, private val version: Int) {
     fun fail(expected: String): Nothing = throw InvalidStateException("$path: atteso $expected")
 

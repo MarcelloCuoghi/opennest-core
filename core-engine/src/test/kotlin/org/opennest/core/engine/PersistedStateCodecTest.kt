@@ -54,7 +54,7 @@ class PersistedStateCodecTest {
     private fun reference(version: Int): ByteArray =
         assertNotNull(javaClass.getResourceAsStream("/persisted-state-v$version.txt")).use { it.readBytes() }
 
-    /** Uno stato salvato da una versione precedente dell'app deve restare leggibile: contiene incidenti aperti. */
+    /** Uno stato salvato da una versione precedente dell'app deve restare leggibile: può contenere incidenti aperti. */
     @Test
     fun `version 1 is still readable and is written again as the current one`() {
         val device = sample.safety.devices.values.single()
@@ -139,12 +139,14 @@ class PersistedStateCodecTest {
 
     @Test
     fun `ENG-T10 a newer version is unreadable and reports its number`() {
-        assertEquals(3, failure(sealed("{}", version = 3)).schemaVersion)
+        assertEquals(3, failure(sealed(body, version = 3)).schemaVersion)
+        assertEquals("versione non supportata", failure(sealed(body, version = 0)).reason)
         assertFailsWith<IllegalArgumentException> { PersistedStateCodec.encode(sample.copy(schemaVersion = 1)) }
     }
 
     @Test
     fun `ENG-T10 a missing, unknown or invalid field is never replaced by a default`() {
+        val probe = "\"livenessProbe\":{\"serviceUuid\":\"180f\",\"characteristicUuid\":\"2a19\"}"
         val edits = mapOf(
             "campo mancante" to body.replaceFirst("\"lostInTransit\":true", "\"x\":true"),
             "campo in più" to body.replaceFirst("{", "{\"extra\":1,"),
@@ -152,6 +154,8 @@ class PersistedStateCodecTest {
             "nullo non ammesso" to body.replaceFirst("\"stateLost\":true", "\"stateLost\":null"),
             "tipo errato" to body.replaceFirst("\"stateLost\":true", "\"stateLost\":\"true\""),
             "numero non intero" to body.replaceFirst("\"nextSessionNumber\":2", "\"nextSessionNumber\":2.5"),
+            "caratteristica di tipo errato" to body.replaceFirst(probe, "\"livenessProbe\":\"180f\""),
+            "caratteristica incompleta" to body.replaceFirst(probe, "\"livenessProbe\":{\"serviceUuid\":\"180f\"}"),
             "JSON troncato" to body.dropLast(1),
             "non un oggetto" to "[]",
             "vuoto" to "",
