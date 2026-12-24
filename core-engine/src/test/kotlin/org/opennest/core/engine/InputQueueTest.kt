@@ -113,7 +113,7 @@ class InputQueueTest {
         shared.close()
         val taken = runBlocking { generateSequence { runBlocking { shared.next() } }.toList() }
         assertEquals(threads * each, taken.size)
-        taken.zipWithNext { a, b -> assertTrue(a.receivedAt.elapsedMs < b.receivedAt.elapsedMs, "ordine invertito: $a, $b") }
+        taken.zipWithNext().forEach { (a, b) -> assertTrue(a.receivedAt.elapsedMs < b.receivedAt.elapsedMs, "ordine invertito: $a, $b") }
         // L'ordine di invio di ciascun thread si conserva.
         repeat(threads) { t ->
             val mine = taken.map { it.input }.filterIsInstance<EngineInput.FromPlatform>()
@@ -147,7 +147,7 @@ class InputQueueTest {
         }
         assertEquals(threads * each, processed.size)
         processed.forEach { (now, receivedAt) -> assertTrue(receivedAt.elapsedMs <= now.elapsedMs, "receivedAt dopo now") }
-        processed.zipWithNext { a, b ->
+        processed.zipWithNext().forEach { (a, b) ->
             assertTrue(a.second.elapsedMs < b.second.elapsedMs, "elaborati fuori ordine")
             assertTrue(a.first.elapsedMs < b.first.elapsedMs)
         }

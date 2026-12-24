@@ -1,8 +1,8 @@
 # Versioni da verificare/aggiornare al primo build (Dependabot le mantiene dopo).
 [versions]
-kotlin = "2.0.21"
-coroutines = "1.9.0"
-serialization = "1.7.3"
+kotlin = "2.5.0"
+coroutines = "1.11.0"
+serialization = "1.13.0"
 junit = "5.11.3"
 
 [libraries]

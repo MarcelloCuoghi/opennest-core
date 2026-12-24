@@ -100,7 +100,7 @@ class OpenNestEngine(
         // Vale anche se lo scope dell'host è cancellato o l'engine termina per un errore.
         job.invokeOnCompletion {
             markClosed(it)
-            runCatching { scheduler.cancel() }
+            val _ = runCatching { scheduler.cancel() }
         }
     }
 
@@ -200,7 +200,7 @@ class OpenNestEngine(
 
     /** La diagnostica non deve mai fermare l'allarme. */
     private fun report(event: EngineDiagnostic) {
-        runCatching { diagnostics.report(event) }
+        val _ = runCatching { diagnostics.report(event) }
     }
 
     /** Solo audit e visualizzazione: un guasto dell'ora civile non ferma la valutazione. */
